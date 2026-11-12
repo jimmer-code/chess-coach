@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -22,6 +23,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.chessy.AppGraph
+import app.chessy.game.CoachController
+import app.chessy.game.CoachPrefs
 import app.chessy.game.GameController
 import app.chessy.ui.board.BoardSkin
 import app.chessy.ui.game.GameScreen
@@ -55,6 +59,8 @@ fun ChessyUi(
     controller: GameController,
     settings: SettingsRepository,
     startRoute: String = Routes.HOME,
+    /** 教练控制器；为 null 时走 AppGraph.coachController(context)（真实 App）。测试和截图可以传自己的。 */
+    coach: CoachController? = null,
 ) {
     val systemDark = isSystemInDarkTheme()
     val appSettings by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -66,6 +72,15 @@ fun ChessyUi(
     val boardSkin = if (dark) BoardSkin.DARK else BoardSkin.WOOD
     val context = LocalContext.current
     val sounds = remember { GameSounds(context.applicationContext) }
+    val coachController = remember(coach) { coach ?: AppGraph.coachController(context) }
+    val coachPrefs = CoachPrefs(
+        showNumbers = appSettings.showEvalNumbers,
+        allowOnline = appSettings.allowOnlineExplain,
+    )
+    // App 启动时调一次；设置里的两个教练开关变化时再调。
+    LaunchedEffect(coachController, coachPrefs) {
+        coachController.setPreferences(coachPrefs)
+    }
     DisposableEffect(Unit) {
         onDispose { sounds.release() }
     }
@@ -78,7 +93,7 @@ fun ChessyUi(
         ) {
             SystemBarIcons(dark = dark)
             Box(Modifier.fillMaxSize().background(chessyPalette().background)) {
-                ChessyNavHost(controller = controller, settings = settings, startRoute = startRoute)
+                ChessyNavHost(controller = controller, settings = settings, startRoute = startRoute, coach = coachController)
             }
         }
     }
@@ -98,7 +113,12 @@ private fun SystemBarIcons(dark: Boolean) {
 }
 
 @Composable
-private fun ChessyNavHost(controller: GameController, settings: SettingsRepository, startRoute: String) {
+private fun ChessyNavHost(
+    controller: GameController,
+    settings: SettingsRepository,
+    startRoute: String,
+    coach: CoachController,
+) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = startRoute) {
@@ -133,8 +153,8 @@ private fun ChessyNavHost(controller: GameController, settings: SettingsReposito
         }
 
         composable(Routes.GAME) {
-            val factory = remember(controller) {
-                viewModelFactory { initializer { GameViewModel(controller) } }
+            val factory = remember(controller, coach) {
+                viewModelFactory { initializer { GameViewModel(controller, coach) } }
             }
             val vm: GameViewModel = viewModel(factory = factory)
             GameScreen(

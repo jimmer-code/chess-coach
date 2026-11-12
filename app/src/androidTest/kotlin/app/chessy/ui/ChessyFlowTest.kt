@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.chessy.game.CoachUiState
 import app.chessy.game.FakeGameController
 import app.chessy.ui.settings.SettingsRepository
 import org.junit.Before
@@ -36,7 +37,11 @@ class ChessyFlowTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val settings = SettingsRepository(context)
         compose.setContent {
-            ChessyUi(controller = controller, settings = settings)
+            ChessyUi(
+                controller = controller,
+                settings = settings,
+                coach = TestCoachController(CoachUiState(enabled = false)),
+            )
         }
     }
 

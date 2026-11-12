@@ -183,13 +183,6 @@ private fun WideOptions(
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "教练功能下个版本开放",
-                color = chessyPalette().textTertiary,
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
-            )
         }
     }
 }
@@ -244,13 +237,6 @@ private fun CompactOptions(
             color = p.textSecondary,
             fontSize = 11.sp,
             lineHeight = 16.sp,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            "教练功能下个版本开放",
-            color = p.textTertiary,
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
         )
         Spacer(Modifier.height(10.dp))
     }
@@ -484,8 +470,8 @@ private fun assistTitle(level: AssistLevel): String = when (level) {
 
 private fun assistDescription(level: AssistLevel): String = when (level) {
     AssistLevel.FULL -> "开局讲解、威胁提示、三级提示全开"
-    AssistLevel.MODERATE -> "只在你要的时候提示"
-    AssistLevel.OFF -> "纯对弈，不开教练"
+    AssistLevel.MODERATE -> "只在有危险时提醒，提示随时可用"
+    AssistLevel.OFF -> "像实战一样，没有任何辅助"
 }
 
 @Composable

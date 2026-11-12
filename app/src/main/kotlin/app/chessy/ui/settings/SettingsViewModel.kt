@@ -16,4 +16,6 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setHaptics(on: Boolean) = viewModelScope.launch { repository.setHaptics(on) }
     fun setSkin(mode: SkinMode) = viewModelScope.launch { repository.setSkin(mode) }
     fun setShowCoordinates(on: Boolean) = viewModelScope.launch { repository.setShowCoordinates(on) }
+    fun setShowEvalNumbers(on: Boolean) = viewModelScope.launch { repository.setShowEvalNumbers(on) }
+    fun setAllowOnlineExplain(on: Boolean) = viewModelScope.launch { repository.setAllowOnlineExplain(on) }
 }

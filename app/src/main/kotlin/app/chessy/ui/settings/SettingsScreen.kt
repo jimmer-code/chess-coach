@@ -116,6 +116,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(26.dp))
+            SectionLabel("教练")
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup {
+                SettingRow("显示评估数字", subtitle = "局势条旁显示 +1.3 这样的数字") {
+                    Toggle(settings.showEvalNumbers, viewModel::setShowEvalNumbers)
+                }
+                HairlineDivider(Modifier.padding(horizontal = 16.dp))
+                SettingRow("联网讲解（DeepSeek）", subtitle = "关掉后“为什么？”只用离线讲解") {
+                    Toggle(settings.allowOnlineExplain, viewModel::setAllowOnlineExplain)
+                }
+            }
+
+            Spacer(Modifier.height(26.dp))
             SectionLabel("关于")
             Spacer(Modifier.height(8.dp))
             SettingsGroup {

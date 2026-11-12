@@ -3,6 +3,7 @@ package app.chessy.ui.game
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,13 +17,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -45,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.chessy.core.Color as ChessColor
+import app.chessy.game.CoachUiState
 import app.chessy.game.GameEvent
 import app.chessy.game.GameUiState
 import app.chessy.game.Phase
@@ -62,7 +69,6 @@ import app.chessy.ui.board.BoardSkin
 import app.chessy.ui.board.ChessBoard
 import app.chessy.ui.common.ChessyIconButton
 import app.chessy.ui.common.PillButton
-import app.chessy.ui.openings.OpeningUi
 import app.chessy.ui.sound.GameSounds
 import app.chessy.ui.sound.Haptics
 import app.chessy.ui.theme.chessyPalette
@@ -74,7 +80,7 @@ private enum class ConfirmKind { RESIGN, NEW_GAME }
 
 /**
  * 对局页。紧凑（外屏）和宽屏（内屏）两套布局由窗口宽度切换（>= 600dp 为宽屏）。
- * 界面只读 GameViewModel 的状态；音效 / 触感由 GameEvent 驱动。
+ * 界面只读 GameViewModel 的对局状态和 CoachUiState；音效 / 触感由 GameEvent 驱动。
  */
 @Composable
 fun GameScreen(
@@ -85,7 +91,7 @@ fun GameScreen(
     onHome: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val opening by viewModel.opening.collectAsStateWithLifecycle()
+    val coach by viewModel.coachState.collectAsStateWithLifecycle()
     val flipped by viewModel.flipped.collectAsStateWithLifecycle()
     val drawPending by viewModel.drawPending.collectAsStateWithLifecycle()
     val showEndCard by viewModel.showEndCard.collectAsStateWithLifecycle()
@@ -99,6 +105,7 @@ fun GameScreen(
     val scope = rememberCoroutineScope()
     val latestSettings by rememberUpdatedState(settings)
     var confirm by remember { mutableStateOf<ConfirmKind?>(null) }
+    var openingPanel by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -153,6 +160,9 @@ fun GameScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
+            // 折叠 / 展开时收起开局面板，避免外屏的内联面板变成底部弹层。
+            LaunchedEffect(wide) { openingPanel = false }
+
             val onMove: (String) -> Unit = viewModel::play
             val onLift: () -> Unit = {
                 if (latestSettings.sound) sounds?.play("lift", volume = 0.35f)
@@ -167,16 +177,22 @@ fun GameScreen(
             val onResign = { confirm = ConfirmKind.RESIGN }
             val onRematch = viewModel::rematch
             val onShare = { sharePgn(context, viewModel.exportPgn()) }
+            val onPgn = { sharePgn(context, viewModel.exportPgn()) }
+            val onFlip = viewModel::toggleFlip
+            val onHint = viewModel::requestHint
+            val onHintClose = viewModel::dismissHint
+            val onWhy: (Int) -> Unit = viewModel::askWhy
 
             Crossfade(targetState = wide, animationSpec = tween(220), label = "game-layout") { isWide ->
                 if (isWide) {
                     WideGame(
                         state = requireNotNull(state),
-                        opening = opening,
+                        coach = coach,
                         flipped = flipped,
                         drawPending = drawPending,
                         skin = skin,
                         showCoordinates = settings.showCoordinates,
+                        openingExpanded = openingPanel,
                         onBack = onBack,
                         onNewGame = { if (state?.phase == Phase.GAME_OVER) onNewGame() else confirm = ConfirmKind.NEW_GAME },
                         onSettings = onSettings,
@@ -188,13 +204,17 @@ fun GameScreen(
                         onResign = onResign,
                         onRematch = onRematch,
                         onShare = onShare,
-                        onPgn = { sharePgn(context, viewModel.exportPgn()) },
-                        onFlip = viewModel::toggleFlip,
+                        onPgn = onPgn,
+                        onFlip = onFlip,
+                        onToggleOpening = { openingPanel = !openingPanel },
+                        onHint = onHint,
+                        onHintClose = onHintClose,
+                        onWhy = onWhy,
                     )
                 } else {
                     CompactGame(
                         state = requireNotNull(state),
-                        opening = opening,
+                        coach = coach,
                         flipped = flipped,
                         drawPending = drawPending,
                         skin = skin,
@@ -210,10 +230,31 @@ fun GameScreen(
                         onResign = onResign,
                         onRematch = onRematch,
                         onShare = onShare,
-                        onPgn = { sharePgn(context, viewModel.exportPgn()) },
-                        onFlip = viewModel::toggleFlip,
+                        onPgn = onPgn,
+                        onFlip = onFlip,
+                        onOpenOpening = { openingPanel = true },
+                        onHint = onHint,
+                        onHintClose = onHintClose,
+                        onWhy = onWhy,
                     )
                 }
+            }
+
+            // 外屏的开局树：底部面板。
+            if (!wide && openingPanel) {
+                CoachBottomSheet(onDismiss = { openingPanel = false }) {
+                    OpeningPanelContent(coach.opening, coach.openingBranches)
+                }
+            }
+            // "为什么？"面板。
+            coach.why?.let { why ->
+                CoachBottomSheet(onDismiss = viewModel::dismissWhy) {
+                    WhyPanelContent(why, onClose = viewModel::dismissWhy)
+                }
+            }
+            // 规则卡。
+            coach.ruleCard?.let { card ->
+                RuleCardOverlay(card, onDismiss = viewModel::dismissRuleCard)
             }
         }
 
@@ -267,10 +308,25 @@ fun GameScreen(
     }
 }
 
+/** 没有教练气泡时的兜底文案（M1 的"它走了什么 / 轮到你了"）。 */
+private fun coachLine(state: GameUiState): String {
+    val opponent = state.opponent.name
+    if (state.phase == Phase.GAME_OVER) {
+        val title = resultTitle(state.result, state.humanColor, opponent)
+        val reason = endReasonText(state.endReason)
+        return if (reason.isEmpty()) title else "$title · $reason"
+    }
+    if (state.checkSquare != null) return "你被将军了！"
+    if (state.phase == Phase.OPPONENT_THINKING) return "${opponent}在想…"
+    if (state.phase == Phase.LOADING) return "准备中…"
+    val last = state.moves.lastOrNull() ?: return "轮到你了"
+    return if (last.byHuman) "你：${translateSan(last.san)}" else "$opponent：${translateSan(last.san)}"
+}
+
 @Composable
 private fun CompactGame(
     state: GameUiState,
-    opening: OpeningUi?,
+    coach: CoachUiState,
     flipped: Boolean,
     drawPending: Boolean,
     skin: BoardSkin,
@@ -288,9 +344,12 @@ private fun CompactGame(
     onShare: () -> Unit,
     onPgn: () -> Unit,
     onFlip: () -> Unit,
+    onOpenOpening: () -> Unit,
+    onHint: () -> Unit,
+    onHintClose: () -> Unit,
+    onWhy: (Int) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val p = chessyPalette()
 
     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
         Row(
@@ -298,7 +357,7 @@ private fun CompactGame(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
-            Box(Modifier.weight(1f)) { OpeningTitle(opening) }
+            Box(Modifier.weight(1f)) { OpeningBar(coach.opening, onOpenOpening) }
             Box {
                 MoreButton { menuOpen = true }
                 GameOverflowMenu(
@@ -308,10 +367,19 @@ private fun CompactGame(
                     onNewGame = onNewGame,
                     onPgn = onPgn,
                     onSettings = onSettings,
+                    onDraw = onDraw.takeIf { state.phase != Phase.GAME_OVER },
+                    drawPending = drawPending,
                 )
             }
         }
         OpponentBar(state, Modifier.height(42.dp))
+        if (coach.enabled) {
+            EvalStrip(
+                eval = coach.eval,
+                humanColor = state.humanColor,
+                modifier = Modifier.fillMaxWidth().height(4.dp).padding(horizontal = 1.dp),
+            )
+        }
         BoxWithConstraints(
             Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = Alignment.Center,
@@ -325,20 +393,41 @@ private fun CompactGame(
                 lastMove = state.lastMove,
                 checkSquare = state.checkSquare,
                 legalMoves = state.legalMoves,
+                overlay = coach.overlay,
                 showCoordinates = showCoordinates,
                 onMove = onMove,
                 onIllegalDrop = onIllegal,
                 onPieceLifted = { onLift() },
             )
         }
-        MyBar(state, Modifier.height(18.dp))
-        CoachBubble(state, Modifier.padding(horizontal = 4.dp, vertical = 3.dp), maxLines = 1)
+        MyBar(state, Modifier.height(18.dp), eval = coach.eval.takeIf { coach.enabled })
+        // 教练区固定高度：气泡和提示卡切换时棋盘不跳。
+        Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp, vertical = 2.dp)) {
+            val hint = coach.hint
+            if (coach.enabled && hint != null) {
+                HintCard(
+                    hint = hint,
+                    onMore = onHint,
+                    onClose = onHintClose,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                CoachBubbleView(
+                    coach = coach,
+                    fallbackText = coachLine(state),
+                    onWhy = { coach.bubble?.ply?.let(onWhy) },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         Spacer(Modifier.height(4.dp))
         GameActionRow(
             state = state,
-            drawPending = drawPending,
+            hintVisible = coach.enabled,
+            hintEnabled = state.phase == Phase.HUMAN_TO_MOVE,
             onUndo = onUndo,
-            onDraw = onDraw,
+            onHint = onHint,
             onResign = onResign,
             onRematch = onRematch,
             onShare = onShare,
@@ -350,11 +439,12 @@ private fun CompactGame(
 @Composable
 private fun WideGame(
     state: GameUiState,
-    opening: OpeningUi?,
+    coach: CoachUiState,
     flipped: Boolean,
     drawPending: Boolean,
     skin: BoardSkin,
     showCoordinates: Boolean,
+    openingExpanded: Boolean,
     onBack: () -> Unit,
     onNewGame: () -> Unit,
     onSettings: () -> Unit,
@@ -368,75 +458,152 @@ private fun WideGame(
     onShare: () -> Unit,
     onPgn: () -> Unit,
     onFlip: () -> Unit,
+    onToggleOpening: () -> Unit,
+    onHint: () -> Unit,
+    onHintClose: () -> Unit,
+    onWhy: (Int) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val p = chessyPalette()
 
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // 棋盘：尽量大（正方形，取可用宽高的较小值）
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        // 棋盘尺寸和 M1 一样：面板 320dp + 局势条 16dp 的槽位，棋盘仍然是 492dp（高度限制不触发）。
+        val panelWidth = 320.dp
+        val boardSide = minOf(maxWidth - panelWidth - 16.dp, maxHeight)
+
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             ChessBoard(
                 fen = state.fen,
-                modifier = Modifier.size(side).testTag("board"),
+                modifier = Modifier.size(boardSide).testTag("board"),
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
                 lastMove = state.lastMove,
                 checkSquare = state.checkSquare,
                 legalMoves = state.legalMoves,
+                overlay = coach.overlay,
                 showCoordinates = showCoordinates,
                 onMove = onMove,
                 onIllegalDrop = onIllegal,
                 onPieceLifted = { onLift() },
             )
-        }
 
-        // 右侧面板
-        Column(Modifier.width(320.dp).fillMaxHeight()) {
-            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
-                Text("对局", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Box {
-                    MoreButton { menuOpen = true }
-                    GameOverflowMenu(
-                        expanded = menuOpen,
-                        onDismiss = { menuOpen = false },
-                        onFlip = onFlip,
-                        onNewGame = onNewGame,
-                        onPgn = onPgn,
-                        onSettings = onSettings,
-                    )
-                }
+            Spacer(Modifier.width(4.dp))
+            if (coach.enabled) {
+                EvalBarVertical(
+                    eval = coach.eval,
+                    humanColor = state.humanColor,
+                    modifier = Modifier.width(8.dp).height(boardSide * 0.94f),
+                )
+            } else {
+                Spacer(Modifier.width(8.dp))
             }
-            OpponentBar(state, Modifier.height(42.dp))
-            Spacer(Modifier.height(10.dp))
-            OpeningCard(opening)
-            Spacer(Modifier.height(10.dp))
-            CoachBubble(state, maxLines = 2)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "着法",
-                color = p.textTertiary,
-                fontSize = 10.sp,
-                letterSpacing = 0.6.sp,
-                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
-            )
-            Box(Modifier.weight(1f).fillMaxWidth()) { MoveList(state.moves) }
-            MyBar(state, Modifier.height(20.dp))
-            Spacer(Modifier.height(6.dp))
-            GameActionRow(
-                state = state,
-                drawPending = drawPending,
-                onUndo = onUndo,
-                onDraw = onDraw,
-                onResign = onResign,
-                onRematch = onRematch,
-                onShare = onShare,
-            )
+            Spacer(Modifier.width(4.dp))
+
+            Column(Modifier.width(panelWidth).fillMaxHeight()) {
+                Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
+                    Text("对局", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        MoreButton { menuOpen = true }
+                        GameOverflowMenu(
+                            expanded = menuOpen,
+                            onDismiss = { menuOpen = false },
+                            onFlip = onFlip,
+                            onNewGame = onNewGame,
+                            onPgn = onPgn,
+                            onSettings = onSettings,
+                            onDraw = onDraw.takeIf { state.phase != Phase.GAME_OVER },
+                            drawPending = drawPending,
+                        )
+                    }
+                }
+                OpponentBar(state, Modifier.height(42.dp))
+                Spacer(Modifier.height(8.dp))
+                OpeningCard(
+                    opening = coach.opening,
+                    expanded = openingExpanded,
+                    onClick = onToggleOpening,
+                )
+                Spacer(Modifier.height(8.dp))
+                EvalWords(coach.eval.takeIf { coach.enabled })
+                if (openingExpanded && coach.opening != null) {
+                    // 展开开局树时让它占满面板下半部分，棋盘不动；着法列表暂时让位。
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.surface)
+                            .border(1.dp, p.hairline, RoundedCornerShape(14.dp)),
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 10.dp, bottom = 22.dp),
+                        ) {
+                            OpeningPanelContent(coach.opening, coach.openingBranches)
+                        }
+                        // 内容还能往下滚时，底部渐隐，避免文字被边框硬切。
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(22.dp)
+                                .background(Brush.verticalGradient(listOf(ComposeColor.Transparent, p.surface))),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    if (coach.enabled && coach.hint != null) {
+                        Spacer(Modifier.height(8.dp))
+                        HintCard(
+                            hint = coach.hint,
+                            onMore = onHint,
+                            onClose = onHintClose,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    CoachBubbleView(
+                        coach = coach,
+                        fallbackText = coachLine(state),
+                        onWhy = { coach.bubble?.ply?.let(onWhy) },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "着法",
+                        color = p.textTertiary,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.6.sp,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        MoveList(
+                            moves = state.moves,
+                            verdicts = coach.verdicts,
+                            coachEnabled = coach.enabled,
+                            onAskWhy = onWhy,
+                        )
+                    }
+                }
+                MyBar(state, Modifier.height(20.dp), eval = coach.eval.takeIf { coach.enabled })
+                Spacer(Modifier.height(6.dp))
+                GameActionRow(
+                    state = state,
+                    hintVisible = coach.enabled,
+                    hintEnabled = state.phase == Phase.HUMAN_TO_MOVE,
+                    onUndo = onUndo,
+                    onHint = onHint,
+                    onResign = onResign,
+                    onRematch = onRematch,
+                    onShare = onShare,
+                )
+            }
         }
     }
 }
