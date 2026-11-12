@@ -11,21 +11,36 @@ class BoardGeometryTest {
 
     @Test
     fun cellSizeLeavesHeadroomAndFrameInsideComponent() {
-        for (size in listOf(300, 425, 800, 1168, 1600, 2364)) {
-            val geo = BoardGeometry(size)
-            assertTrue(geo.cellPx > 0, "cell for $size")
-            assertTrue(geo.boardLeft >= 0f)
-            assertTrue(geo.boardTop >= 0f)
-            assertTrue(geo.columnOf(0) in 0..7)
-            // 棋盘上方要放得下后排棋子的头（不能画到组件外）。
-            val spriteTop = geo.boardTop - BoardGeometry.HEADROOM_SQUARES * geo.cellPx
-            assertTrue(spriteTop >= 0f, "sprite head clipped at $size: $spriteTop")
-            // 边框在组件内。
-            assertTrue(geo.boardLeft - geo.framePx >= 0f)
-            assertTrue(geo.boardTop - geo.framePx >= 0f)
-            assertTrue(geo.boardRight + geo.framePx <= size + 0.5f)
-            assertTrue(geo.boardBottom + geo.framePx <= size + 0.5f)
+        // 0.3434 是当前素材；0.7 模拟 35° 原型更高棋子的顶部预留。
+        for (headroom in listOf(BoardGeometry.DEFAULT_HEADROOM_SQUARES, 0.7f)) {
+            for (size in listOf(300, 425, 800, 1168, 1600, 2364)) {
+                val geo = BoardGeometry(size, headroomSquares = headroom)
+                assertTrue(geo.cellPx > 0, "cell for $size")
+                assertTrue(geo.boardLeft >= 0f)
+                assertTrue(geo.boardTop >= 0f)
+                assertTrue(geo.columnOf(0) in 0..7)
+                // 棋盘上方要放得下后排棋子的头（不能画到组件外）。
+                val spriteTop = geo.boardTop - headroom * geo.cellPx
+                assertTrue(spriteTop >= 0f, "sprite head clipped at $size/$headroom: $spriteTop")
+                // 边框在组件内。
+                assertTrue(geo.boardLeft - geo.framePx >= 0f)
+                assertTrue(geo.boardTop - geo.framePx >= 0f)
+                assertTrue(geo.boardRight + geo.framePx <= size + 0.5f)
+                assertTrue(geo.boardBottom + geo.framePx <= size + 0.5f)
+                // 左边/下边坐标带在组件内，且外框带有 0.32 格宽。
+                assertTrue(geo.leftBandCenterX > 0f)
+                assertTrue(geo.bottomBandCenterY < size)
+                assertTrue(geo.framePx >= 0.31f * geo.cellPx)
+            }
         }
+    }
+
+    @Test
+    fun hidingCoordinatesMakesTheBoardBigger() {
+        val withCoords = BoardGeometry(1168, frameSquares = BoardGeometry.FRAME_SQUARES)
+        val noCoords = BoardGeometry(1168, frameSquares = BoardGeometry.FRAME_SQUARES_NO_COORDS)
+        assertTrue(noCoords.cellPx > withCoords.cellPx)
+        assertTrue(noCoords.boardSizePx > withCoords.boardSizePx)
     }
 
     @Test

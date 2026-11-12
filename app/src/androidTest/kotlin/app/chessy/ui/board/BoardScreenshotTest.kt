@@ -60,8 +60,10 @@ class BoardScreenshotTest {
         val checkSquare: String? = null,
         val overlay: BoardOverlay = BoardOverlay.NONE,
         val legalMoves: Map<String, List<String>> = emptyMap(),
+        val showCoordinates: Boolean = true,
         val select: String? = null,
         val promotion: Pair<String, String>? = null,
+        val drag: Pair<String, String>? = null,
     )
 
     private fun shots(): List<Shot> {
@@ -102,6 +104,24 @@ class BoardScreenshotTest {
             legalMoves = mapOf("a7" to listOf("a7a8q", "a7a8r", "a7a8b", "a7a8n")),
             promotion = "a7" to "a8",
         )
+        out += Shot(
+            name = "board-1168-wood-nocoords",
+            sizePx = 1168,
+            skin = BoardSkin.WOOD,
+            flipped = false,
+            fen = italian,
+            lastMove = "d2d3",
+            showCoordinates = false,
+        )
+        out += Shot(
+            name = "board-1168-wood-drag",
+            sizePx = 1168,
+            skin = BoardSkin.WOOD,
+            flipped = false,
+            fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            legalMoves = mapOf("e2" to listOf("e2e3", "e2e4")),
+            drag = "e2" to "e4",
+        )
         return out
     }
 
@@ -126,6 +146,7 @@ class BoardScreenshotTest {
                     checkSquare = shot.checkSquare,
                     legalMoves = shot.legalMoves,
                     overlay = shot.overlay,
+                    showCoordinates = shot.showCoordinates,
                     onMove = {},
                     modifier = Modifier.size(side).testTag("board"),
                 )
@@ -135,6 +156,20 @@ class BoardScreenshotTest {
         for (shot in configs) {
             state.value = shot
             settle(500)
+            if (shot.drag != null) {
+                val geometry = boardGeometry(shot)
+                // 保持按住不放，截下拖动中的状态（目标格提示 + 格子名标签）。
+                compose.onNodeWithTag("board").performTouchInput {
+                    down(geometry.squareCenter(shot.drag.first))
+                    moveTo(geometry.squareCenter(shot.drag.second))
+                }
+                settle(400)
+                compose.mainClock.advanceTimeBy(300)
+                capture(shot.name, shot.sizePx)
+                compose.onNodeWithTag("board").performTouchInput { up() }
+                settle(200)
+                continue
+            }
             if (shot.select != null) {
                 val geometry = boardGeometry(shot)
                 compose.onNodeWithTag("board").performTouchInput {
@@ -160,7 +195,12 @@ class BoardScreenshotTest {
         }
     }
 
-    private fun boardGeometry(shot: Shot): BoardGeometry = BoardGeometry(shot.sizePx, shot.flipped)
+    private fun boardGeometry(shot: Shot): BoardGeometry = TestBoardMetrics.geometry(
+        componentPx = shot.sizePx,
+        flipped = shot.flipped,
+        showCoordinates = shot.showCoordinates,
+        skin = shot.skin,
+    )
 
     /** autoAdvance 关掉了，靠手动推帧；再给 IO 解码一点真实时间。 */
     private fun settle(timeMs: Long) {

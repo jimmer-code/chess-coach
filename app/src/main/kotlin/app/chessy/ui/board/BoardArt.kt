@@ -12,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /*
@@ -44,6 +46,23 @@ internal data class SpriteSpec(
     val anchorYInSquare: Float,
 )
 
+/**
+ * 后排棋子头顶高出棋盘上沿多少格（整张图，不是可见轮廓）：
+ * 图高 = `height / width × widthSquares` 格，锚点在图上 `anchorY / height`，
+ * 锚点又在格子上沿下 `anchorYInSquare` 格，所以头顶在棋盘上沿上方
+ * `anchorY / height × 图高 − anchorYInSquare` 格。取所有棋子里最大的。
+ *
+ * 换 35° 原型素材（widthSquares 更大、anchorYInSquare 不同）时这个值自动变大，
+ * 组件顶部预留和外框都跟着变，不需要改代码。
+ */
+internal val SkinSpec.headroomSquares: Float
+    get() {
+        val spriteHeightSquares = sprite.height.toFloat() / sprite.width * sprite.widthSquares
+        return pieces.values.maxOfOrNull { piece ->
+            piece.anchorY / sprite.height * spriteHeightSquares - sprite.anchorYInSquare
+        }?.coerceAtLeast(0f) ?: 0f
+    }
+
 @Serializable
 internal data class PieceSpec(
     val file: String,
@@ -70,6 +89,10 @@ data class BoardColors(
     val chance: Color,
     val hint: Color,
     val neutral: Color,
+    /** 棋盘外框带的底色；skin.json 没有 frameBand 时用 frame。 */
+    val frameBand: Color = frame,
+    /** 外框上坐标文字的颜色；skin.json 没有 coordOnFrame 时用 coordOnDark。 */
+    val coordOnFrame: Color = coordOnDark,
 ) {
     fun markColor(kind: MarkKind): Color = when (kind) {
         MarkKind.THREAT, MarkKind.DANGER -> threat
@@ -191,10 +214,23 @@ internal suspend fun loadBoardArt(context: Context, skin: BoardSkin, cellPx: Int
         for ((key, piece) in spec.pieces) {
             if (key.length != 2) continue
             val pieceChar = if (key[0] == 'w') key[1].uppercaseChar() else key[1].lowercaseChar()
-            val image = decodeScaled(
+            val bitmap = decodeScaled(
                 context, "$dir/${piece.file}",
                 spec.sprite.width, spec.sprite.height, spriteW, spriteH,
-            ).asImageBitmap()
+            )
+            // 棋盘素材已经在内存里，顺带把托盘要用的 alpha 包围盒算好（缩略尺寸，很快）。
+            PieceAlphaBoundsCache.putIfAbsent(
+                skin = skin,
+                piece = pieceChar,
+                bounds = PieceAlphaBoundsCache.toSource(
+                    bounds = PieceAlphaBoundsCache.compute(bitmap),
+                    scaleX = spec.sprite.width.toFloat() / bitmap.width,
+                    scaleY = spec.sprite.height.toFloat() / bitmap.height,
+                    width = spec.sprite.width,
+                    height = spec.sprite.height,
+                ),
+            )
+            val image = bitmap.asImageBitmap()
             val shadowPath = piece.shadow
             val shadow = if (shadowPath == null) null else shadows.getOrPut(shadowPath) {
                 decodeScaled(
@@ -241,6 +277,8 @@ private fun Map<String, String>.toBoardColors(skin: BoardSkin): BoardColors {
         chance = c("chance", d.chance),
         hint = c("hint", d.hint),
         neutral = c("neutral", d.neutral),
+        frameBand = c("frameBand", d.frameBand),
+        coordOnFrame = c("coordOnFrame", d.coordOnFrame),
     )
 }
 
@@ -321,6 +359,30 @@ internal object PieceAlphaBoundsCache {
         synchronized(lock) { entries[key(skin, piece)] = bounds }
     }
 
+    /** 只在还没有值时写入（棋盘加载和托盘加载可能并发）。 */
+    fun putIfAbsent(skin: BoardSkin, piece: Char, bounds: Rect) {
+        synchronized(lock) {
+            if (!entries.containsKey(key(skin, piece))) entries[key(skin, piece)] = bounds
+        }
+    }
+
+    /**
+     * 把缩略图上的包围盒换算回素材原始像素，四周各放 1px（缩略图阈值会略紧）。
+     * scaleX/scaleY 是“原始像素 / 缩略图像素”，所以是乘不是除。
+     */
+    fun toSource(bounds: Rect, scaleX: Float, scaleY: Float, width: Int, height: Int): Rect {
+        val left = floor(bounds.left * scaleX).toInt() - 1
+        val top = floor(bounds.top * scaleY).toInt() - 1
+        val right = ceil(bounds.right * scaleX).toInt() + 1
+        val bottom = ceil(bounds.bottom * scaleY).toInt() + 1
+        return Rect(
+            left.coerceIn(0, width - 1),
+            top.coerceIn(0, height - 1),
+            right.coerceIn(1, width),
+            bottom.coerceIn(1, height),
+        )
+    }
+
     /** 扫描 alpha 通道；全透明时退回整张图。 */
     fun compute(bitmap: Bitmap): Rect {
         val width = bitmap.width
@@ -359,13 +421,31 @@ internal suspend fun loadPieceIcon(
     val pieceSpec = spec.pieces[if (piece.isUpperCase()) "w${piece.uppercaseChar()}" else "b${piece.uppercaseChar()}"]
         ?: return@withContext null
 
-    // 先解码整张图；包围盒算一次就缓存，之后换尺寸只需重新裁 + 缩。
+    // 包围盒在 1/4 缩略图上算（约 12k 像素，不用扫整张 384×486）；棋盘素材加载时已经算过就直接用。
+    var bounds = PieceAlphaBoundsCache.peek(skin, piece)
+    if (bounds == null) {
+        val thumbW = (spec.sprite.width / 4).coerceAtLeast(1)
+        val thumbH = (spec.sprite.height / 4).coerceAtLeast(1)
+        val thumb = decodeScaled(
+            context, "art/${skin.assetDir}/${pieceSpec.file}",
+            spec.sprite.width, spec.sprite.height, thumbW, thumbH,
+        )
+        val fromThumb = PieceAlphaBoundsCache.toSource(
+            bounds = PieceAlphaBoundsCache.compute(thumb),
+            scaleX = spec.sprite.width.toFloat() / thumb.width,
+            scaleY = spec.sprite.height.toFloat() / thumb.height,
+            width = spec.sprite.width,
+            height = spec.sprite.height,
+        )
+        thumb.recycle()
+        PieceAlphaBoundsCache.putIfAbsent(skin, piece, fromThumb)
+        bounds = fromThumb
+    }
+
     val full = decodeScaled(
         context, "art/${skin.assetDir}/${pieceSpec.file}",
         spec.sprite.width, spec.sprite.height, spec.sprite.width, spec.sprite.height,
     )
-    val bounds = PieceAlphaBoundsCache.peek(skin, piece)
-        ?: PieceAlphaBoundsCache.compute(full).also { PieceAlphaBoundsCache.put(skin, piece, it) }
     val left = bounds.left.coerceIn(0, full.width - 1)
     val top = bounds.top.coerceIn(0, full.height - 1)
     val right = bounds.right.coerceIn(left + 1, full.width)

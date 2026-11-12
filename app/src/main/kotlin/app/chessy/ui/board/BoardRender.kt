@@ -103,21 +103,28 @@ class BoardRenderStyle(cellPx: Int, componentPx: Int) {
     val arrowPaint = Paint()
 }
 
-/** 坐标文字按格子大小测量一次，draw 里只 drawText（不再 measure）。 */
+/** 外框上的坐标文字：按格子大小测量一次，draw 里只 drawText（不再 measure）。 */
 class CoordLayouts(
     val letters: List<TextLayoutResult>,
     val numbers: List<TextLayoutResult>,
-    val padding: Float,
 )
 
 fun buildCoordLayouts(measurer: TextMeasurer, cellPx: Int, density: Density): CoordLayouts {
-    val fontSize = with(density) { (cellPx * 0.16f).toSp() }
-    val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.Medium)
+    val fontSize = with(density) { (cellPx * 0.22f).toSp() }
+    val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.Bold)
     return CoordLayouts(
         letters = (0..7).map { measurer.measure(('a' + it).toString(), style) },
         numbers = (1..8).map { measurer.measure(it.toString(), style) },
-        padding = cellPx * 0.055f,
     )
+}
+
+/** 拖动 / 选中时显示的格子名标签；64 个名字先量好，draw 里不测文本。 */
+class SquareLabels(val layouts: List<TextLayoutResult>)
+
+fun buildSquareLabels(measurer: TextMeasurer, cellPx: Int, density: Density): SquareLabels {
+    val fontSize = with(density) { (cellPx * 0.17f).toSp() }
+    val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.Bold)
+    return SquareLabels((0..63).map { measurer.measure(squareName(it % 8, it / 8), style) })
 }
 
 /** 建箭头：普通着法直线；马走 L 形折线，拐角用二次贝塞尔圆滑。 */
@@ -203,6 +210,7 @@ fun DrawScope.drawBoardScene(
     coords: CoordLayouts?,
     arrows: List<ArrowVisual>,
     checkBrush: Brush?,
+    labels: SquareLabels?,
 ) {
     if (BoardRenderStats.enabled) BoardRenderStats.draws++
 
@@ -213,6 +221,13 @@ fun DrawScope.drawBoardScene(
     } else {
         drawPlaceholderBoard(geometry, colors)
     }
+    // 外框带和棋盘之间的收边，画在棋盘图上面才看得见。
+    drawRect(
+        color = colors.frameEdge.copy(alpha = 0.55f),
+        topLeft = Offset(geometry.boardLeft, geometry.boardTop),
+        size = Size(geometry.boardSizePx.toFloat(), geometry.boardSizePx.toFloat()),
+        style = Stroke(width = 1f),
+    )
 
     drawSquareTints(geometry, colors, selected, lastMove, overlay.marks, pulse)
     if (checkSquare != null && checkBrush != null) {
@@ -258,20 +273,23 @@ fun DrawScope.drawBoardScene(
     if (showCoordinates && coords != null) {
         drawCoordinates(geometry, colors, coords)
     }
+    if (labels != null) {
+        drawSquareLabels(geometry, colors, selected, drag, labels)
+    }
 }
 
 private fun DrawScope.drawBoardFrame(geometry: BoardGeometry, colors: BoardColors) {
     val f = geometry.framePx
-    val corner = CornerRadius(f * 1.4f)
     val topLeft = Offset(geometry.boardLeft - f, geometry.boardTop - f)
     val size = Size(geometry.boardSizePx + f * 2f, geometry.boardSizePx + f * 2f)
-    drawRoundRect(color = colors.frame, topLeft = topLeft, size = size, cornerRadius = corner)
+    val corner = CornerRadius(f * 0.28f)
+    drawRoundRect(color = colors.frameBand, topLeft = topLeft, size = size, cornerRadius = corner)
     drawRoundRect(
         color = colors.frameEdge,
         topLeft = topLeft,
         size = size,
         cornerRadius = corner,
-        style = Stroke(width = (f * 0.18f).coerceAtLeast(1f)),
+        style = Stroke(width = (f * 0.05f).coerceAtLeast(1f)),
     )
 }
 
@@ -701,36 +719,104 @@ private fun DrawScope.drawArrows(arrows: List<ArrowVisual>, style: BoardRenderSt
     }
 }
 
-/** 坐标：文件字母在最下一行格子右下角，数字在最左一列格子左上角。 */
+/** 坐标：写在棋盘外框带上。左边每行中间 1～8，下边每列中间 a～h；翻转时跟着翻。 */
 private fun DrawScope.drawCoordinates(geometry: BoardGeometry, colors: BoardColors, coords: CoordLayouts) {
     val cell = geometry.cellPx.toFloat()
-    val bottomRank = if (geometry.flipped) 7 else 0
-    for (col in 0..7) {
-        val file = if (geometry.flipped) 7 - col else col
-        val dark = (file + bottomRank) % 2 == 0
-        val layout = coords.letters[file]
+    val leftCenter = geometry.leftBandCenterX
+    val bottomCenter = geometry.bottomBandCenterY
+    for (row in 0..7) {
+        val rank = if (geometry.flipped) row + 1 else 8 - row
+        val layout = coords.numbers[rank - 1]
         drawText(
             textLayoutResult = layout,
-            color = if (dark) colors.coordOnDark else colors.coordOnLight,
+            color = colors.coordOnFrame,
             topLeft = Offset(
-                geometry.boardLeft + (col + 1) * cell - coords.padding - layout.size.width.toFloat(),
-                geometry.boardTop + 8 * cell - coords.padding - layout.size.height.toFloat(),
+                leftCenter - layout.size.width / 2f,
+                geometry.boardTop + (row + 0.5f) * cell - layout.size.height / 2f,
             ),
         )
     }
-    // 横线数字始终画在最左边的屏幕列；flipped 时那一列是 h 列，颜色按 h 列算。
-    val leftFile = if (geometry.flipped) 7 else 0
-    for (row in 0..7) {
-        val rank = if (geometry.flipped) row else 7 - row
-        val dark = (leftFile + rank) % 2 == 0
-        val layout = coords.numbers[rank]
+    for (col in 0..7) {
+        val file = if (geometry.flipped) 7 - col else col
+        val layout = coords.letters[file]
         drawText(
             textLayoutResult = layout,
-            color = if (dark) colors.coordOnDark else colors.coordOnLight,
+            color = colors.coordOnFrame,
             topLeft = Offset(
-                geometry.boardLeft + coords.padding,
-                geometry.boardTop + row * cell + coords.padding,
+                geometry.boardLeft + (col + 0.5f) * cell - layout.size.width / 2f,
+                bottomCenter - layout.size.height / 2f,
             ),
         )
+    }
+}
+
+/**
+ * 拖动 / 选中时把格子名贴出来：
+ * - 选中：贴在格子左上角；
+ * - 拖动：贴在手指下目标格的上方（拖到顶行时落在外框带/顶部预留区里）。
+ * 标签画在所有东西上面，保证不会被棋子或箭头盖住。
+ */
+private fun DrawScope.drawSquareLabels(
+    geometry: BoardGeometry,
+    colors: BoardColors,
+    selected: String?,
+    drag: DragState?,
+    labels: SquareLabels,
+) {
+    val cell = geometry.cellPx.toFloat()
+    val padX = cell * 0.05f
+    val padY = cell * 0.03f
+    val corner = CornerRadius(cell * 0.06f)
+    val border = (cell * 0.012f).coerceAtLeast(1f)
+    val maxLeft = geometry.componentPx.toFloat()
+
+    fun drawBadge(layout: TextLayoutResult, left: Float, top: Float) {
+        val w = layout.size.width + padX * 2f
+        val h = layout.size.height + padY * 2f
+        drawRoundRect(
+            color = colors.frameBand.copy(alpha = 0.94f),
+            topLeft = Offset(left, top),
+            size = Size(w, h),
+            cornerRadius = corner,
+        )
+        drawRoundRect(
+            color = colors.frameEdge,
+            topLeft = Offset(left, top),
+            size = Size(w, h),
+            cornerRadius = corner,
+            style = Stroke(width = border),
+        )
+        drawText(
+            textLayoutResult = layout,
+            color = colors.coordOnFrame,
+            topLeft = Offset(left + padX, top + padY),
+        )
+    }
+
+    val showSelected = selected != null && (drag == null || !drag.moved)
+    if (showSelected) {
+        val index = squareIndex(selected)
+        if (index >= 0) {
+            val topLeft = geometry.squareTopLeft(selected)
+            drawBadge(
+                layout = labels.layouts[index],
+                left = topLeft.x + cell * 0.05f,
+                top = topLeft.y + cell * 0.03f,
+            )
+        }
+    }
+
+    if (drag != null && drag.moved && drag.returningFrom == null) {
+        val target = geometry.squareAt(drag.pointer)
+        if (target != null) {
+            val index = squareIndex(target)
+            val layout = labels.layouts[index]
+            val w = layout.size.width + padX * 2f
+            val h = layout.size.height + padY * 2f
+            val topLeft = geometry.squareTopLeft(target)
+            val left = (topLeft.x + (cell - w) / 2f).coerceIn(0f, (maxLeft - w).coerceAtLeast(0f))
+            val top = (topLeft.y - h - cell * 0.04f).coerceIn(0f, (maxLeft - h).coerceAtLeast(0f))
+            drawBadge(layout, left, top)
+        }
     }
 }

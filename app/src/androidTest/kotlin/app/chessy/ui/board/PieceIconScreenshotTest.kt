@@ -99,7 +99,7 @@ class PieceIconScreenshotTest {
     /** autoAdvance 关掉了，靠手动推帧；再给 IO 解码和 alpha 包围盒计算一点真实时间。 */
     private fun settle() {
         compose.mainClock.advanceTimeByFrame()
-        Thread.sleep(3000)
+        Thread.sleep(300)
         compose.mainClock.advanceTimeBy(1500)
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()

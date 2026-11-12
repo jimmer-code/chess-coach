@@ -85,9 +85,11 @@ fun ChessBoard(
     val pendingState = remember { mutableStateOf<PendingMove?>(null) }
     val dragReturn = remember { Animatable(0f) }
 
-    // fen 变了：清选中；乐观着法如果已被接受，等动画放完再收起。
+    // fen 变了：清掉所有还在进行的选中 / 拖拽 / 升变选择；乐观着法如果已被接受，等动画放完再收起。
     LaunchedEffect(fen) {
         selectedState.value = null
+        dragState.value = null
+        promotionState.value = null
         val pending = pendingState.value ?: return@LaunchedEffect
         val newPosition = BoardPosition.parse(fen)
         if (newPosition == pending.predicted) {
@@ -160,7 +162,21 @@ fun ChessBoard(
             else -> 320.dp
         }
         val sidePx = with(density) { side.toPx() }.roundToInt().coerceAtLeast(8)
-        val geometry = remember(sidePx, flipped) { BoardGeometry(sidePx, flipped) }
+
+        // skin.json 很小，先单独解析它拿到顶部预留；素材图再按算出来的格子像素后台解码。
+        // 换 35° 原型素材（widthSquares / anchorYInSquare 变了）时几何自动跟着变。
+        val specState = produceState<SkinSpec?>(initialValue = SkinSpecCache.peek(skin), skin) {
+            value = SkinSpecCache.peek(skin) ?: SkinSpecCache.get(context, skin)
+        }
+        val headroom = specState.value?.headroomSquares ?: BoardGeometry.DEFAULT_HEADROOM_SQUARES
+        val frameSquares = if (showCoordinates) {
+            BoardGeometry.FRAME_SQUARES
+        } else {
+            BoardGeometry.FRAME_SQUARES_NO_COORDS
+        }
+        val geometry = remember(sidePx, flipped, headroom, frameSquares) {
+            BoardGeometry(sidePx, flipped, headroom, frameSquares)
+        }
         val cellPx = geometry.cellPx
 
         val artState = produceState<BoardArt?>(
@@ -214,6 +230,7 @@ fun ChessBoard(
         val coords = remember(cellPx, showCoordinates) {
             if (showCoordinates) buildCoordLayouts(measurer, cellPx, density) else null
         }
+        val labels = remember(cellPx) { buildSquareLabels(measurer, cellPx, density) }
         val arrows = remember(overlay.arrows, geometry, colors) {
             buildArrowVisuals(overlay.arrows, geometry, colors)
         }
@@ -356,6 +373,7 @@ fun ChessBoard(
                 coords = coords,
                 arrows = arrows,
                 checkBrush = checkBrush,
+                labels = labels,
             )
         }
 

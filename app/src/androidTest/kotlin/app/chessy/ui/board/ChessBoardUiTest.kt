@@ -30,8 +30,7 @@ class ChessBoardUiTest {
     private val promotionFen = "4k3/4P3/8/8/8/8/8/4K3 w - - 0 1"
 
     private fun TouchInjectionScope.clickSquare(square: String, flipped: Boolean = false) {
-        val geometry = BoardGeometry(width, flipped)
-        click(geometry.squareCenter(square))
+        click(TestBoardMetrics.geometry(width, flipped).squareCenter(square))
     }
 
     @Test(timeout = 120_000)
@@ -121,7 +120,7 @@ class ChessBoardUiTest {
             )
         }
         compose.onNodeWithTag("board").performTouchInput {
-            val geometry = BoardGeometry(width)
+            val geometry = TestBoardMetrics.geometry(width)
             down(geometry.squareCenter("e2"))
             moveTo(geometry.squareCenter("e6"))
             up()
@@ -142,7 +141,7 @@ class ChessBoardUiTest {
             )
         }
         compose.onNodeWithTag("board").performTouchInput {
-            val geometry = BoardGeometry(width)
+            val geometry = TestBoardMetrics.geometry(width)
             down(geometry.squareCenter("e2"))
             moveTo(geometry.squareCenter("e4"))
             up()
