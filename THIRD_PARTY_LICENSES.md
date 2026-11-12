@@ -26,3 +26,4 @@
 | Poly Haven `american_walnut_veneer` | 方向 A 深色格 | CC0 | https://polyhaven.com/a/american_walnut_veneer |
 | Poly Haven `black_walnut_veneer_01` | 方向 C 棋盘 | CC0 | https://polyhaven.com/a/black_walnut_veneer_01 |
 | Poly Haven HDRI `studio_small_09` / `studio_kontrast_03` / `studio_kontrast_01` | 三个方向的环境光 | CC0 | https://polyhaven.com/a/studio_small_09 等 |
+| Kenney Impact Sounds / Interface Sounds / Music Jingles | App 音效（落子、吃子、将军、胜负等） | CC0 | https://kenney.nl/assets/impact-sounds 等，见 `art/SOURCES.md` |

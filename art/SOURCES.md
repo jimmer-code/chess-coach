@@ -50,3 +50,31 @@ Poly Haven API 返回的 md5 校验。
 预览图里"意大利开局""教练"等占位文字用的是系统字体（优先
 `/Library/Fonts/NotoSansCJKsc-*.otf`），只是示意 App 的排版，**不会**进
 App 产物，也不提交到仓库。
+
+## 音效（Kenney，全部 CC0）
+
+下载地址：<https://kenney.nl/assets/> 下的对应包（页面上的 Download 按钮会换一个
+带时效的直链，`art/make_sfx.py` 里 `fetch_pack()` 走的就是 `kenney.nl/download-link/`
+接口）。包里自带的 `License.txt` 写明 **CC0 1.0**。
+
+| 包名 | 地址 | 许可 | 用到的原文件 | 用到哪 |
+|---|---|---|---|---|
+| Impact Sounds | https://kenney.nl/assets/impact-sounds | CC0 | `impactWood_light_000.ogg` | `move`、`promote` |
+| Impact Sounds | https://kenney.nl/assets/impact-sounds | CC0 | `impactWood_light_001.ogg` | `castle`（第一声） |
+| Impact Sounds | https://kenney.nl/assets/impact-sounds | CC0 | `impactWood_light_002.ogg` | `capture`（碰撞层） |
+| Impact Sounds | https://kenney.nl/assets/impact-sounds | CC0 | `impactWood_light_003.ogg` | `castle`（第二声） |
+| Impact Sounds | https://kenney.nl/assets/impact-sounds | CC0 | `impactWood_medium_000.ogg` | `check`（落子层） |
+| Impact Sounds | https://kenney.nl/assets/impact-sounds | CC0 | `impactWood_heavy_000.ogg` | `capture`（主层） |
+| Interface Sounds | https://kenney.nl/assets/interface-sounds | CC0 | `click_001.ogg` | `lift` |
+| Interface Sounds | https://kenney.nl/assets/interface-sounds | CC0 | `error_002.ogg` | `illegal` |
+| Interface Sounds | https://kenney.nl/assets/interface-sounds | CC0 | `bong_001.ogg` | `check`（提示音层） |
+| Interface Sounds | https://kenney.nl/assets/interface-sounds | CC0 | `confirmation_001.ogg` | `notify` |
+| Music Jingles | https://kenney.nl/assets/music-jingles | CC0 | `Pizzicato jingles/jingles_PIZZI02.ogg` | `game_win`（音高上行） |
+| Music Jingles | https://kenney.nl/assets/music-jingles | CC0 | `Steel jingles/jingles_STEEL01.ogg` | `game_lose`（音高下行） |
+| Music Jingles | https://kenney.nl/assets/music-jingles | CC0 | `Pizzicato jingles/jingles_PIZZI03.ogg` | `game_draw`（近平） |
+| Music Jingles | https://kenney.nl/assets/music-jingles | CC0 | `Pizzicato jingles/jingles_PIZZI08.ogg` | `game_start`（短促上行） |
+| Music Jingles | https://kenney.nl/assets/music-jingles | CC0 | `Pizzicato jingles/jingles_PIZZI15.ogg` | `promote`（上行动机） |
+
+处理方式（`art/make_sfx.py`）：解码成单声道 44.1kHz → 裁掉首尾静音 → 按需叠层 /
+加增益 → 1.5ms 淡入 + 8ms 淡出 → 峰值归一到 -1 dBFS → `oggenc -q 5` 编 Ogg Vorbis。
+结果的时长、大小、电平在 `app/src/main/assets/sfx/README.md` 里。

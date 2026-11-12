@@ -23,6 +23,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ART = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ART, "cache", "out")
 PREVIEWS = os.path.join(ART, "previews")
+APP_ASSETS = os.path.normpath(
+    os.path.join(ART, "..", "app", "src", "main", "assets", "art"))
 
 FEN = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5"
 LAST_MOVE = ("g8", "f6")          # 黑马 g8f6，意大利开局第 4 手
@@ -58,6 +60,38 @@ FONT_BOLD = [
     "/System/Library/Fonts/Hiragino Sans GB.ttc",
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
 ]
+
+
+# 教学标记的默认配色（T-4 那张样张用的一套）。skin 模式下从 skin.json 读。
+DEFAULT_MARKS = {
+    "lastMove": (255, 206, 74, 96),
+    "legalDot": (28, 28, 30, 105),
+    "legalRing": (28, 28, 30, 120),
+    "threat": (214, 45, 40, 150),
+    "threatGlow": (226, 46, 40, 118),
+}
+
+
+def parse_color(text):
+    """'#AARRGGBB' -> (r, g, b, a)"""
+    t = text.lstrip("#")
+    a = int(t[0:2], 16)
+    r = int(t[2:4], 16)
+    g = int(t[4:6], 16)
+    b = int(t[6:8], 16)
+    return (r, g, b, a)
+
+
+def marks_from_skin(colors):
+    """把 skin.json 的 colors 映射成 draw_marks 用的几个标记颜色。"""
+    return {
+        "lastMove": parse_color(colors["lastMove"]),
+        "legalDot": parse_color(colors["legalDot"]),
+        "legalRing": parse_color(colors["legalDot"]),
+        "threat": parse_color(colors["threat"]),
+        "threatGlow": (parse_color(colors["threat"])[:3] +
+                       (int(parse_color(colors["threat"])[3] * 0.78),)),
+    }
 
 
 def blend(dst, src, xy):
@@ -145,13 +179,15 @@ class Art:
         for k in "KQRBNP":
             self.shadows[k] = Image.open(
                 os.path.join(root, "pieces", "shadow_%s.png" % k)).convert("RGBA")
+        self.marks = DEFAULT_MARKS
+
+    anchor_frac = 0.54          # 底座中心落在格子里的位置（0=上沿，1=下沿）
 
     def piece_key(self, letter):
         return ("w" if letter.isupper() else "b") + letter.upper()
 
-    def draw_piece(self, canvas, letter, cx, cy, square, base_offset=0.04,
-                   shadow=True):
-        """把棋子画在 (cx, cy) —— 格子中心。底座中心落在中心偏下一点。"""
+    def draw_piece(self, canvas, letter, x, y, square, shadow=True):
+        """把棋子画进左上角在 (x, y) 的格子。"""
         key = self.piece_key(letter)
         meta = self.meta["pieces"][key]
         draw_w = meta["drawWidthRatio"] * square
@@ -161,11 +197,63 @@ class Art:
         h = max(1, int(round(src.height * scale)))
         ax = meta["anchor"][0] * scale
         ay = meta["anchor"][1] * scale
-        left = cx - ax
-        top = cy + base_offset * square - ay
+        left = x + square * 0.5 - ax
+        top = y + square * self.anchor_frac - ay
 
         if shadow:
             sh = self.shadows[letter.upper()].resize((w, h), Image.LANCZOS)
+            blend(canvas, sh, (left, top))
+        blend(canvas, src.resize((w, h), Image.LANCZOS), (left, top))
+
+    def board_tile(self, size, crop=None):
+        im = self.board_img
+        if crop:
+            im = im.crop(crop)
+        return im.resize((size, size), Image.LANCZOS)
+
+
+class SkinArt:
+    """从 app/src/main/assets/art/<skin>/ 读导出好的 WebP + skin.json。
+
+    样张必须完全按 skin.json 的规则画，不许用渲染原图或别的偏移量。
+    """
+
+    def __init__(self, skin_dir):
+        self.dir = skin_dir
+        with open(os.path.join(skin_dir, "skin.json")) as f:
+            self.skin = json.load(f)
+        spr = self.skin["sprite"]
+        self.anchor_frac = spr["anchorYInSquare"]
+        self.width_squares = spr["widthSquares"]
+        self.meta = {"style": self.skin["skin"]}
+        self.marks = marks_from_skin(self.skin["colors"])
+        self.board_img = Image.open(
+            os.path.join(skin_dir, self.skin["board"]["file"])).convert("RGB")
+        self.pieces = {}
+        self.shadows = {}
+        for key, entry in self.skin["pieces"].items():
+            self.pieces[key] = Image.open(
+                os.path.join(skin_dir, entry["file"])).convert("RGBA")
+            kind = key[1]
+            if kind not in self.shadows:
+                self.shadows[kind] = Image.open(
+                    os.path.join(skin_dir, entry["shadow"])).convert("RGBA")
+
+    def piece_key(self, letter):
+        return ("w" if letter.isupper() else "b") + letter.upper()
+
+    def draw_piece(self, canvas, letter, x, y, square, shadow=True):
+        key = self.piece_key(letter)
+        entry = self.skin["pieces"][key]
+        src = self.pieces[key]
+        target_w = self.width_squares * square
+        scale = target_w / src.width
+        w = max(1, int(round(src.width * scale)))
+        h = max(1, int(round(src.height * scale)))
+        left = x + square * 0.5 - entry["anchorX"] * scale
+        top = y + square * self.anchor_frac - entry["anchorY"] * scale
+        if shadow:
+            sh = self.shadows[key[1]].resize((w, h), Image.LANCZOS)
             blend(canvas, sh, (left, top))
         blend(canvas, src.resize((w, h), Image.LANCZOS), (left, top))
 
@@ -239,8 +327,9 @@ def radial_glow(size, color=(226, 46, 40), peak=118, steps=26, power=2.2):
         ImageFilter.GaussianBlur(size * 0.02))
 
 
-def draw_marks(canvas, x0, y0, square, board, show_selection=True):
+def draw_marks(canvas, x0, y0, square, board, marks=None, show_selection=True):
     """上一步高亮 + 选中子合法落点 + 威胁光晕。棋子之前画。"""
+    marks = marks or DEFAULT_MARKS
     d = ImageDraw.Draw(canvas, "RGBA")
 
     # 上一步：起止格
@@ -248,11 +337,12 @@ def draw_marks(canvas, x0, y0, square, board, show_selection=True):
         cx, cy = scr(sq, x0, y0, square)
         d.rectangle([cx - square / 2, cy - square / 2,
                      cx + square / 2, cy + square / 2],
-                    fill=(255, 206, 74, 96))
+                    fill=marks["lastMove"])
 
     # 被威胁的 f2：红色光晕
     cx, cy = scr(THREAT[1], x0, y0, square)
-    g = radial_glow(square * 1.02, peak=120)
+    glow = marks["threatGlow"]
+    g = radial_glow(square * 1.02, color=glow[:3], peak=glow[3])
     blend(canvas, g, (cx - square * 0.51, cy - square * 0.51))
 
     if not show_selection:
@@ -264,10 +354,10 @@ def draw_marks(canvas, x0, y0, square, board, show_selection=True):
             r = square * 0.47
             w = max(2, int(square * 0.085))
             d.ellipse([cx - r, cy - r, cx + r, cy + r],
-                      outline=(28, 28, 30, 120), width=w)
+                      outline=marks["legalRing"], width=w)
         else:
             r = square * 0.155
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(28, 28, 30, 105))
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=marks["legalDot"])
 
 
 def draw_threat_arrow(canvas, x0, y0, square):
@@ -291,7 +381,7 @@ def compose_board(art, img, x0, y0, square, board):
     """
     size = int(round(square * 8))
     tile = art.board_tile(size).convert("RGB")
-    draw_marks(tile, 0, 0, square, board)
+    draw_marks(tile, 0, 0, square, board, art.marks)
     blend(img, tile, (x0, y0))
 
     # 棋子：按行序，rank 8 → rank 1（远→近），后排高子自然压到前一格
@@ -301,22 +391,23 @@ def compose_board(art, img, x0, y0, square, board):
             p = board.get(sq)
             if not p:
                 continue
-            cx, cy = scr(sq, x0, y0, square)
-            art.draw_piece(img, p, cx, cy, square)
+            art.draw_piece(img, p, x0 + col * square,
+                           y0 + (8 - rank) * square, square)
 
     # 威胁箭头画在棋子上面
     a = scr(THREAT[0], x0, y0, square)
     b = scr(THREAT[1], x0, y0, square)
+    th = (art.marks or DEFAULT_MARKS)["threat"]
     blend(img, marker_arrow(size, (a[0] - x0, a[1] - y0),
-                            (b[0] - x0, b[1] - y0), square), (x0, y0))
+                            (b[0] - x0, b[1] - y0), square,
+                            color=th[:3], alpha=th[3]), (x0, y0))
 
 
 # --------------------------------------------------------------------------
 # 外屏 / 内屏 / 小图
 # --------------------------------------------------------------------------
 
-def render_outer(art, board, style, out_path):
-    ui = UI[style]
+def render_outer(art, board, ui, out_path):
     W, H = 1168, 1712
     img = Image.new("RGB", (W, H), ui["bg"])
     d = ImageDraw.Draw(img, "RGBA")
@@ -364,8 +455,7 @@ def render_outer(art, board, style, out_path):
     return out_path
 
 
-def render_inner(art, board, style, out_path):
-    ui = UI[style]
+def render_inner(art, board, ui, out_path):
     W, H = 2364, 1672
     img = Image.new("RGB", (W, H), ui["bg"])
     d = ImageDraw.Draw(img, "RGBA")
@@ -438,28 +528,49 @@ def render_inner(art, board, style, out_path):
     return out_path
 
 
-def render_small(art, style, out_path, square=146):
+def _sprite_extent(art, key, square):
+    """返回棋子立绘相对【格子】上下溢出的像素（>0 表示探出格子）。"""
+    if isinstance(art, SkinArt):
+        entry = art.skin["pieces"][key]
+        draw_w = art.width_squares * square
+        src = art.pieces[key]
+        scale = draw_w / src.width
+        above = entry["anchorY"] * scale
+        below = (src.height - entry["anchorY"]) * scale
+    else:
+        meta = art.meta["pieces"][key]
+        draw_w = meta["drawWidthRatio"] * square
+        src = art.pieces[key]
+        scale = draw_w / src.width
+        above = meta["anchor"][1] * scale
+        below = (src.height - meta["anchor"][1]) * scale
+    anchor_px = art.anchor_frac * square
+    return (max(0.0, above - anchor_px), max(0.0, below - (square - anchor_px)))
+
+
+def render_small(art, ui, out_path, square=146):
     """12 个棋子缩到外屏的实际格子大小，检查小尺寸好不好认。"""
-    ui = UI[style]
     cols, rows = 6, 2
     pad = 24
     cap = 34
-    over = int(round(0.90 * square))   # 棋子往上探出格子的高度
+    keys_order = ["wK", "wQ", "wR", "wB", "wN", "wP",
+                  "bK", "bQ", "bR", "bB", "bN", "bP"]
+    ext = [_sprite_extent(art, k, square) for k in keys_order]
+    over = int(round(max(e[0] for e in ext))) + 10
+    under = int(round(max(e[1] for e in ext))) + 8
     W = cols * square + pad * 2
     top = 58
     y0 = top + over
-    row_h = square + cap + over
-    H = int(top + over + (rows - 1) * row_h + square + cap + 14)
+    row_h = square + under + cap + over
+    H = int(top + over + (rows - 1) * row_h + square + under + cap + 10)
     img = Image.new("RGB", (W, H), ui["bg"])
     d = ImageDraw.Draw(img, "RGBA")
     d.text((pad, 14), "外屏实际格子大小 %d px · %s" % (square, art.meta["style"]),
            font=font(22, True), fill=ui["ink"])
 
-    keys = ["wK", "wQ", "wR", "wB", "wN", "wP",
-            "bK", "bQ", "bR", "bB", "bN", "bP"]
     names = {"K": "王", "Q": "后", "R": "车", "B": "象", "N": "马", "P": "兵"}
     cell = art.board_img.width // 8
-    for i, key in enumerate(keys):
+    for i, key in enumerate(keys_order):
         r, c = divmod(i, cols)
         x = pad + c * square
         y = y0 + r * row_h
@@ -469,24 +580,25 @@ def render_small(art, style, out_path, square=146):
             (square, square), Image.LANCZOS)
         img.paste(tile, (int(x), int(y)))
 
-        meta = art.meta["pieces"][key]
-        draw_w = meta["drawWidthRatio"] * square
+        if isinstance(art, SkinArt):
+            entry = art.skin["pieces"][key]
+            ax_px, ay_px = entry["anchorX"], entry["anchorY"]
+            draw_w = art.width_squares * square
+        else:
+            meta = art.meta["pieces"][key]
+            ax_px, ay_px = meta["anchor"][0], meta["anchor"][1]
+            draw_w = meta["drawWidthRatio"] * square
         pim = art.pieces[key]
         sc = draw_w / pim.width
         w = max(1, int(round(pim.width * sc)))
         h = max(1, int(round(pim.height * sc)))
-        ax = meta["anchor"][0] * sc
-        ay = meta["anchor"][1] * sc
-        cx = x + square * 0.5
-        cy = y + square * 0.5 + square * 0.04
-        layer = Image.new("RGBA", (square * 3, square * 3), (0, 0, 0, 0))
-        blend(layer, art.shadows[key[1]].resize((w, h), Image.LANCZOS),
-              (square * 1.5 - ax, square * 1.5 + square * 0.04 - ay))
-        blend(layer, pim.resize((w, h), Image.LANCZOS),
-              (square * 1.5 - ax, square * 1.5 + square * 0.04 - ay))
-        blend(img, layer, (cx - square * 1.5, cy - square * 1.5))
+        left = x + square * 0.5 - ax_px * sc
+        top_px = y + square * art.anchor_frac - ay_px * sc
+        blend(img, art.shadows[key[1]].resize((w, h), Image.LANCZOS),
+              (left, top_px))
+        blend(img, pim.resize((w, h), Image.LANCZOS), (left, top_px))
 
-        d.text((x + 4, y + square + 6), "%s%s" % (
+        d.text((x + 4, y + square + under + 2), "%s%s" % (
             "白" if key[0] == "w" else "黑", names[key[1]]),
             font=font(22, True), fill=ui["ink"])
 
@@ -512,24 +624,44 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--styles", default=",".join(STYLES))
     ap.add_argument("--out", default=PREVIEWS)
+    ap.add_argument("--skins", default=None,
+                    help="按 skin.json 合成 App 素材样张，逗号分隔，如 wood,dark")
     args = ap.parse_args()
 
     board = parse_fen(FEN)
     os.makedirs(args.out, exist_ok=True)
     outers = []
-    for style in args.styles.split(","):
-        root = os.path.join(CACHE, style)
-        if not os.path.exists(os.path.join(root, "pieces", "anchors.json")):
-            print("跳过 %s：还没有渲染产物（先跑 art/render.py --style %s）"
-                  % (style, style))
-            continue
-        art = Art(root)
-        d = os.path.join(args.out, style)
-        os.makedirs(d, exist_ok=True)
-        outers.append(render_outer(art, board, style, os.path.join(d, "outer.png")))
-        render_inner(art, board, style, os.path.join(d, "inner.png"))
-        render_small(art, style, os.path.join(d, "small.png"))
-        print("合成 %s 完成 -> %s" % (style, d))
+
+    if args.skins:
+        for skin in args.skins.split(","):
+            skin_dir = os.path.join(APP_ASSETS, skin)
+            if not os.path.exists(os.path.join(skin_dir, "skin.json")):
+                print("跳过 %s：还没有导出 App 素材（先跑 art/export_app.py）" % skin)
+                continue
+            art = SkinArt(skin_dir)
+            ui = UI["a"] if skin == "wood" else UI["c"]
+            d = os.path.join(args.out, skin)
+            os.makedirs(d, exist_ok=True)
+            outers.append(render_outer(art, board, ui,
+                                       os.path.join(d, "outer.png")))
+            render_inner(art, board, ui, os.path.join(d, "inner.png"))
+            render_small(art, ui, os.path.join(d, "small.png"))
+            print("合成 %s 完成 -> %s" % (skin, d))
+    else:
+        for style in args.styles.split(","):
+            root = os.path.join(CACHE, style)
+            if not os.path.exists(os.path.join(root, "pieces", "anchors.json")):
+                print("跳过 %s：还没有渲染产物（先跑 art/render.py --style %s）"
+                      % (style, style))
+                continue
+            art = Art(root)
+            d = os.path.join(args.out, style)
+            os.makedirs(d, exist_ok=True)
+            outers.append(render_outer(art, board, UI[style],
+                                       os.path.join(d, "outer.png")))
+            render_inner(art, board, UI[style], os.path.join(d, "inner.png"))
+            render_small(art, UI[style], os.path.join(d, "small.png"))
+            print("合成 %s 完成 -> %s" % (style, d))
 
     if len(outers) > 1:
         p = render_compare(outers, os.path.join(args.out, "compare.png"))

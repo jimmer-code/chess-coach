@@ -43,11 +43,11 @@ HDRIDIR = os.path.join(CACHE, "hdri")
 SQUARE = 0.05788809061050415
 
 # ---- 棋子相机 / 出图框 -------------------------------------------------
-PX_W, PX_H = 512, 680          # 单张棋子图的分辨率
-FRAME_W = 1.55                 # 出图框宽度（格）
-CAM_ELEV = 35.0                # 仰角（度）
+PX_W, PX_H = 512, 800          # 单张棋子图的渲染分辨率（导出时再裁切缩放）
+FRAME_W = 1.32                 # 出图框宽度（格）
+CAM_ELEV = 60.5                # 仰角（度）——T-6 从 35 抬到 60.5，把棋子压矮
 CAM_DIST = 14.0                # 相机到瞄准点的距离（格）——长焦小透视
-BASE_Y_FRAC = 0.80             # 底座中心落在图片高度的 80% 处
+BASE_Y_FRAC = 0.74             # 底座中心落在图片高度的 74% 处（上面留给棋子，下面留给阴影）
 
 BOARD_PX = 2048                # 棋盘图边长
 BOARD_GAP = 0.0035             # 格与格之间的缝（格），2048 下约 1 像素
@@ -687,6 +687,15 @@ def _blur(a, r, passes):
     return a
 
 
+def _edge_window(h, w, frac=0.07):
+    """边缘淡出窗：让阴影在画布四边平滑归零，被裁的地方不会出现硬边。"""
+    def ramp(n):
+        i = np.minimum(np.arange(n), n - 1 - np.arange(n)).astype(np.float32)
+        t = np.clip(i / max(1.0, n * frac), 0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+    return np.outer(ramp(h), ramp(w))
+
+
 def finalize_shadow(path, strength=SHADOW_STRENGTH, gamma=SHADOW_GAMMA):
     """把渲染出来的接触阴影重写一遍：RGB 全黑，alpha 柔化后压到 ~0.7。
 
@@ -702,6 +711,7 @@ def finalize_shadow(path, strength=SHADOW_STRENGTH, gamma=SHADOW_GAMMA):
     alpha = np.clip(src[..., 3], 0.0, 1.0)
     alpha = _blur(alpha, SHADOW_BLUR, SHADOW_BLUR_PASSES)
     alpha = np.clip(alpha, 0.0, 1.0) ** gamma * strength
+    alpha = alpha * _edge_window(h, w)
     out = np.zeros((h, w, 4), dtype=np.float32)
     out[..., 3] = alpha
     new = bpy.data.images.new("shadow", width=w, height=h, alpha=True,
@@ -884,7 +894,12 @@ def render_pieces(style, out_dir, only=None, preview=False):
         obj = objs[PIECE_OBJ[key]]
         obj.data.materials.clear()
         obj.data.materials.append(mats[side])
-        info = place_piece(obj, style["knight_yaw"] if key[1] == "N" else 0.0)
+        yaw = 0.0
+        if key[1] == "N":
+            # chess_set 里黑马是白马的 180° 版本（两只马朝向相反），
+            # 黑马多转 180° 才能和白马朝向一致。
+            yaw = style["knight_yaw"] + (180.0 if key[0] == "b" else 0.0)
+        info = place_piece(obj, yaw)
         path = os.path.join(out_dir, "pieces", key + ".png")
         sc.render.filepath = path
         t0 = time.time()

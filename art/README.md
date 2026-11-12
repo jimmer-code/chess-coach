@@ -1,18 +1,25 @@
-# art/ —— 棋盘和棋子的离线渲染
+# art/ —— 棋盘和棋子的离线渲染，以及 App 素材
 
 Chessy 的棋盘和棋子不是运行时画的，而是在 Blender 里离线渲染成图片，App 只负责
-把图片贴上去。这里就是那套可以重复运行的脚本，以及给 Jimmy 挑的三个视觉方向
-样张。
+把图片贴上去。这里就是那套可以重复运行的脚本、导出的 App 素材，以及验收样张。
+
+**当前状态（T-6 定稿）**：方向 A「经典木质」= 默认皮肤 `wood`，方向 C「现代暗色」
+= 深色模式皮肤 `dark`。方向 B（大理石）不做了，脚本和参数还留着，不再渲染。
 
 ```
 art/
-├── build.sh         一条命令跑完全流程
+├── build.sh         一条命令跑完：渲染 → 导出 App 素材 → 音效 → 样张
 ├── fetch_assets.py  下载 Poly Haven 素材到 cache/（带 md5 校验）
 ├── render.py        Blender Python：渲棋盘 + 12 个棋子 + 6 张接触阴影
+├── export_app.py    Pillow：裁切 / 缩放 / WebP / 写 skin.json
+├── make_sfx.py      numpy + ffmpeg：从 Kenney 素材切出 App 音效
 ├── compose.py       Pillow：合成 outer / inner / small / compare 样张
 ├── SOURCES.md       素材来源和许可（全部 CC0）
-├── previews/        提交到 Git 的样张
+├── previews/        提交到 Git 的样张（a|b|c 是 T-4 的历史样张，wood|dark 是当前）
 └── cache/           下载的素材和渲染原图（.gitignore，不进 Git）
+
+app/src/main/assets/art/{wood,dark}/   App 直接读的素材 + skin.json
+app/src/main/assets/sfx/               12 个音效 + README
 ```
 
 ## 从零重新生成
@@ -21,6 +28,7 @@ art/
 
 ```sh
 brew install --cask blender          # 5.3，走代理
+brew install vorbis-tools            # oggenc，编 Ogg Vorbis 用
 python3 -c "import PIL, numpy"       # 系统/venv 里的 Pillow + numpy
 ```
 
@@ -30,20 +38,29 @@ python3 -c "import PIL, numpy"       # 系统/venv 里的 Pillow + numpy
 bash art/build.sh
 ```
 
-它会依次做：下载素材 → 三个方向各跑一次 Blender → 合成样张。只做某个方向：
+它会依次做：下载 Poly Haven 素材 → 渲 A、C 两个方向 → `export_app.py` 生成
+`app/src/main/assets/art/{wood,dark}/` → `make_sfx.py` 生成音效 → 合成
+`art/previews/{wood,dark}/` 和 `compare.png`。只做一套：
 
 ```sh
-bash art/build.sh b
+bash art/build.sh a                 # 只出 wood
 ```
 
-也可以手动拆开跑：
+手动拆开（和 build.sh 等价）：
 
 ```sh
 python3 art/fetch_assets.py
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
-    -P art/render.py -- --style a
-python3 art/compose.py
+for s in a c; do
+  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
+      -P art/render.py -- --style $s
+done
+python3 art/export_app.py           # -> app/src/main/assets/art/{wood,dark}/
+python3 art/make_sfx.py             # -> app/src/main/assets/sfx/
+python3 art/compose.py --skins wood,dark   # -> art/previews/{wood,dark}/
 ```
+
+只重做样张（素材已经导出过）就只跑最后一条。T-4 那套 a/b/c 样张还能用
+`python3 art/compose.py --styles a,b,c` 重新合成。
 
 `render.py` 的其它开关（都在 `--` 后面）：
 
@@ -60,58 +77,72 @@ python3 art/compose.py
 
 | 步骤 | 耗时 |
 |---|---|
-| 下载素材（首次，约 70MB） | 约 1 分半 |
-| 棋盘 2048×2048（160 spp） | 30 秒（A/C）/ 45-105 秒（B，程序化大理石慢） |
-| 12 个棋子 + 6 张阴影（512×680，192 spp） | 2-7 分钟（方向 C 最快，B 的 shadow catcher 最慢） |
-| 单个方向 | A 5 分 40 秒 / B 8 分 06 秒 / C 2 分 00 秒 |
-| `bash art/build.sh` 全流程 | **15 分 53 秒**（real 时间，三个方向 + 合成） |
+| 下载素材（首次，约 70MB） | 约 1 分半（已有就跳过） |
+| 棋盘 2048×2048（160 spp） | 30 秒左右 |
+| 12 个棋子 + 12 张阴影（512×800，192 spp） | 5-6 分钟（shadow catcher 占大头） |
+| 单个方向 | A 6 分 35 秒 / C 6 分 08 秒 |
+| `python3 art/export_app.py` | 约 1 分钟（WebP 编码） |
+| `python3 art/make_sfx.py` | 约 5 秒（首次下载 Kenney 包再 +20 秒） |
+| `python3 art/compose.py --skins wood,dark` | 约 6 秒 |
+| `bash art/build.sh` 全流程 | **见下面"实测"一节** |
 
 第一次跑的时候 Blender 要现场编译 Metal kernel，会在第一步多花两三分钟，之后
 有缓存就快。想快一点可以把 `SAMPLES_BOARD` / `SAMPLES_PIECE` 调低。
 
 ## 产物
 
-`art/cache/out/<style>/`：
+`art/cache/out/<style>/`（中间产物，不进 Git）：
 
 ```
 board.png                 2048×2048，正交俯视的 8×8 格，没有边框和坐标
-pieces/{w,b}{K,Q,R,B,N,P}.png   12 张，512×680，透明背景
+pieces/{w,b}{K,Q,R,B,N,P}.png   12 张，512×800，透明背景
 pieces/shadow_{K,Q,R,B,N,P}.png 6 张，和棋子同框的接触阴影（半透明黑）
 pieces/anchors.json       每张图的底座锚点 + 建议绘制宽度
+```
+
+`app/src/main/assets/art/<skin>/`（进 APK）：
+
+```
+board.webp                     2048×2048 有损 WebP q90
+pieces/{w,b}{K,Q,R,B,N,P}.webp 12 张，384×486，带 alpha 的 WebP q92
+pieces/shadow_{K,Q,R,B,N,P}.webp 6 张，同画布同对齐
+skin.json                      见下面「App 素材约定」
 ```
 
 `art/previews/`（提交到 Git）：
 
 ```
-<style>/outer.png   1168×1712   外屏（竖屏）示意
-<style>/inner.png   2364×1672   内屏（横屏）示意
-<style>/small.png               12 个棋子按外屏真实格子大小（146px）排开
-compare.png                     三个方向的 outer.png 并排
+wood|dark/outer.png   1168×1712   外屏（竖屏）示意
+wood|dark/inner.png   2364×1672   内屏（横屏）示意
+wood|dark/small.png               12 个棋子按外屏真实格子大小（146px）排开
+compare.png                       wood 和 dark 的 outer.png 并排
+a|b|c/                            T-4 的历史样张，保留不删
 ```
 
-## 渲染约定（App 侧照着这个摆）
+## 渲染约定
 
 棋盘俯视，棋子立着画，所以**棋子和棋盘不是同一个投影**：棋盘是正交俯视，
-棋子是 35° 仰角透视。App 只需要按 `anchors.json` 摆就行。
+棋子是 **60.5° 仰角**透视（T-4 时是 35°，那时王画到棋盘上有 1.64 格高、后排挡
+前排；抬高相机后王降到 1.19 格，底座大小不变）。App 侧只看 `skin.json`。
 
 * **board.png**：正交俯视，8×8 正好铺满整张图，格子边界落在 `k/8 × 2048`
   像素上（pixel 0、256、512 … 2048）。不带边框和坐标，坐标以后 App 自己画。
   格与格之间有约 1 像素的缝，缝下面是一层暗色（方向 C 是黄铜色）底板。
 * **pieces/xx.png**：12 张图**共用同一个相机和同一个取景框**，所以只要按同一个
-  宽度绘制，棋子之间的大小比例就是真实比例。框宽 1.55 格、相机距离 14 格、
-  焦距 325mm（长焦小透视），仰角 35°。
+  宽度绘制，棋子之间的大小比例就是真实比例。框宽 1.32 格、相机距离 14 格、
+  焦距 381.8mm（长焦小透视），仰角 60.5°。
 * **anchors.json**：
 
   | 字段 | 含义 |
   |---|---|
-  | `imageWidth` / `imageHeight` | 图片像素尺寸（512×680） |
+  | `imageWidth` / `imageHeight` | 图片像素尺寸（512×800） |
   | `pxPerSquare` | 在棋子底座那个平面上，一格等于多少像素 |
   | `drawWidthSquares` | **建议绘制宽度**：把整张图按"格宽 × 这个值"来画 |
   | `pieces[].anchor` | `[x, y]` 像素，"棋子底座中心"在这张图里的位置 |
   | `pieces[].baseWidthSquares` / `heightSquares` | 棋子的实际底座宽 / 高度（格），做碰撞、算阴影缩放时用 |
 
   摆放方式：把图片缩放成 `格宽 × drawWidthSquares` 宽，让
-  `anchor` 像素落在格子的中下部（样张里用的是格子中心再往下 `0.04 × 格宽`）。
+  `anchor` 像素落在格子的中下部（见下面「App 素材约定」）。
   `drawWidthSquares` 是用投影反算出来的（底座平面的水平尺度和出图框不完全
   一样，差约 3%，按这个数画才是精确的 1:1）。
 
@@ -122,17 +153,97 @@ compare.png                     三个方向的 outer.png 并排
 * **行序**：合成时按 rank 8 → rank 1（远 → 近）画，同一排从左到右。这样后排
   的高子（比如 h8 的车）视觉上会压到前一格，而前排的棋子又能正常挡住它。
 
-* **马的朝向**：12 只马全部朝画面**左上方**（yaw = -100°，马头朝左、略微背对
-  观众），黑白一致。选这个是因为在 35° 俯视下侧脸的马轮廓最像马，跟象、后的
-  轮廓区分度最大；黑白分成两个方向在相邻格同时出现时会显得乱，所以统一了。
+* **马的朝向**：12 只马全部朝画面**左上方**（马头朝左、略微背对观众），黑白
+  一致。选这个是因为侧脸的马轮廓最像马，跟象、后的轮廓区分度最大；黑白分成两个
+  方向在相邻格同时出现时会显得乱，所以统一了。
+  实现上白马 `knight_yaw = -100°`，黑马 `+180°`：`chess_set` 里黑马是白马的
+  180° 版本，不加这个偏移两只马会朝着相反方向（T-6 自查时发现的）。
 
-## 三个方向
+## App 素材约定
+
+T-8 的棋盘组件严格按这一节实现。素材在 `app/src/main/assets/art/<skin>/`，
+皮肤名 `wood`（默认，跟随亮色）和 `dark`（深色模式）。
+
+```
+board.webp                     2048×2048，有损 WebP q90，8×8 格，白方视角
+                               （a8 在左上），不带边框和坐标；格线严格对齐 1/8
+pieces/{w,b}{K,Q,R,B,N,P}.webp 12 张，所有棋子同一画布尺寸，宽 384px，
+                               带 alpha 的 WebP（quality 92、alpha_quality 100）
+pieces/shadow_{K,Q,R,B,N,P}.webp 6 张，和对应棋子同画布、同对齐（黑白共用）
+skin.json
+```
+
+`skin.json` 的格式（字段名、单位不能改）：
+
+```json
+{
+  "version": 1,
+  "skin": "wood",
+  "board": { "file": "board.webp", "size": 2048 },
+  "sprite": {
+    "width": 384, "height": 486,
+    "widthSquares": 1.2162,
+    "anchorYInSquare": 0.62
+  },
+  "pieces": {
+    "wK": { "file": "pieces/wK.webp", "shadow": "pieces/shadow_K.webp",
+            "anchorX": 170.4, "anchorY": 304.2, "heightSquares": 1.186 }
+  },
+  "colors": {
+    "background": "#F4EFE6",
+    "frame": "#6B4F35",
+    "frameEdge": "#3E2C1D",
+    "coordOnLight": "#7A6248",
+    "coordOnDark": "#EFE3CE",
+    "tray": "#5A4430",
+    "lastMove": "#66F5C24A",
+    "selected": "#5A79B8E0",
+    "check": "#66E04A3C",
+    "legalDot": "#8C1E1A16",
+    "threat": "#66D6402F",
+    "chance": "#5AC99A2E",
+    "hint": "#5A2FA98C",
+    "neutral": "#556B5E50"
+  }
+}
+```
+
+含义：
+
+* `pieces` 里 12 个键 `wK`…`bP` 都要有。
+* **绘制规则**：把棋子图缩放到宽 = `sprite.widthSquares × 格宽`（所有棋子同一
+  缩放，大小比例保持真实）；再平移，使图上的 (`anchorX`, `anchorY`) 像素
+  （底座中心）落在（格子中心 x，格子上沿 + `anchorYInSquare × 格宽`）。
+  阴影图用**完全相同**的变换先画。按行从远到近画（白方视角时先画第 8 行），
+  后排高棋子自然压住前一格。
+* `heightSquares`：该棋子按上述规则画出来实际的**可见高度**（从底座最低点到
+  最高点，单位格宽），用来自查和给棋盘组件算拿起时的上浮量。
+* `colors`：和这套皮肤协调的颜色，棋盘组件画框、坐标、教学标记时用。
+  `background` 是棋盘外的界面底色，`frame` / `frameEdge` 是棋盘边框，`tray`
+  是被吃子托盘。教学标记是"教练用半透明马克笔在棋盘上画"的感觉：`threat` 红、
+  `chance` 金、`hint` 蓝绿、`neutral` 灰；`lastMove` 上一步起止格、`selected`
+  选中格、`check` 被将军的王格、`legalDot` 合法落点小点。要在这套棋盘的深浅
+  两种格子上都看得清，又不刺眼。
+* 颜色都是 `#AARRGGBB`（教学标记）或 `#RRGGBB`（实色）。
+* 体积：每套皮肤 ≤ 3 MB（实测 wood 0.40 MB / dark 0.39 MB），两套加音效
+  合计 0.92 MB。
+
+当前数值（`export_app.py` 从渲染图实测，不是写死的）：
+
+| | wood | dark |
+|---|---|---|
+| 画布 | 384×486 | 384×486 |
+| `widthSquares` | 1.2162 | 1.2162 |
+| `anchorYInSquare` | 0.62 | 0.62 |
+| 王 / 后 / 兵 `heightSquares` | 1.186 / 1.183 / 0.753 | 1.183 / 1.178 / 0.753 |
+
+## 两套皮肤（+ 归档的方向 B）
 
 | | 棋盘 | 棋子 | 光 |
 |---|---|---|---|
-| **A 经典木质** | 枫木（浅）/ 美国胡桃木（深），木纹沿棋盘连续 | Poly Haven `chess_set` 原套贴图：黄杨木 vs 深色木 | 暖色棚拍，HDRI `studio_small_09` |
-| **B 大理石** | 浅米白大理石 / 墨绿大理石，程序化矿脉 | 象牙白 vs 乌木黑，清漆高光 | 冷色硬光棚拍，HDRI `studio_kontrast_03` |
-| **C 现代暗色** | 压暗的黑胡桃木，哑光，格缝是黄铜嵌线 | 哑光白 vs 哑光黑 | 低调暗棚 + 侧逆光，HDRI `studio_kontrast_01` |
+| **A 经典木质 → `wood`** | 枫木（浅）/ 美国胡桃木（深），木纹沿棋盘连续 | Poly Haven `chess_set` 原套贴图：黄杨木 vs 深色木 | 暖色棚拍，HDRI `studio_small_09` |
+| **C 现代暗色 → `dark`** | 压暗的黑胡桃木，哑光，格缝是黄铜嵌线 | 哑光白 vs 哑光黑 | 低调暗棚 + 侧逆光，HDRI `studio_kontrast_01` |
+| ~~B 大理石~~（不做） | 浅米白 / 墨绿大理石，程序化矿脉 | 象牙白 vs 乌木黑 | 冷色硬光棚拍 |
 
 ## 想改参数改哪里
 
@@ -152,7 +263,7 @@ STYLES["a"] = {
      "gap": 0.0035,               # 格缝宽度（格），2048 下 1 像素 ≈ 0.0039
   },
   "pieces": {"white": {...}, "black": {...}},
-  "lights_piece": [...],           # 棋子/阴影用的灯（三个方向都同一套，保证阴影方向一致）
+  "lights_piece": [...],           # 棋子/阴影用的灯（两套皮肤都同一套，保证阴影方向一致）
   "lights_board": [...],           # 棋盘用的大面光（要均匀，不能有渐变）
   "knight_yaw": -100.0,            # 马的朝向
 }
@@ -168,12 +279,20 @@ STYLES["a"] = {
   自带贴图（方向 A）；否则用 `color` + `rough` + `coat` + `nor_tex`。
 * 灯：`loc`（格为单位）、`size`、`power`（瓦）、`color`。棋子那组灯决定了阴影
   往哪边倒，改的时候注意三盏灯别互相打架。
-* 相机/取景框：文件顶部 `PX_W/PX_H`、`FRAME_W`、`CAM_ELEV`、`CAM_DIST`、
-  `BASE_Y_FRAC`。改了以后 `anchors.json` 会自动跟着变，App 不用改代码。
+* 相机/取景框：文件顶部 `PX_W/PX_H`（512×800）、`FRAME_W`（1.32）、
+  `CAM_ELEV`（60.5°）、`CAM_DIST`（14）、`BASE_Y_FRAC`（0.74）。抬高 `CAM_ELEV`
+  棋子变矮、变"俯视"；改了以后 `anchors.json` 和导出结果都会自动跟着变，
+  App 不用改代码。
 * 阴影深浅：`SHADOW_STRENGTH`（最深处 alpha）、`SHADOW_GAMMA`、`SHADOW_BLUR`。
 * 采样数：`SAMPLES_BOARD` / `SAMPLES_PIECE`。调低一半大约快一倍。
 
-界面的排版和占位文字在 `compose.py`：`UI` 是三个方向的外壳配色，
+* 导出参数在 `export_app.py` 顶部：`SPRITE_W`（384）、`MARGIN`（裁切余量，
+  单位格）、`ANCHOR_Y_IN_SQUARE`（0.62）、`PIECE_QUALITY` / `BOARD_QUALITY`、
+  `COLORS`（两套皮肤的颜色，改配色只改这里）。
+* 音效在 `make_sfx.py` 的 `SFX` 表里：每项是 `[(源文件, 起始秒, 增益 dB)]`
+  加一句说明，换音色改这里。
+
+界面的排版和占位文字在 `compose.py`：`UI` 是两套皮肤的外壳配色，
 `render_outer()` / `render_inner()` / `render_small()` 分别是三张图。
 
 ## 已知的取舍
@@ -182,3 +301,7 @@ STYLES["a"] = {
 * 棋子只有 12 张静态图，没有"被吃掉后放托盘"的侧视或躺倒姿态。
 * 棋盘图里没有坐标、没有边框、没有产地水印；坐标由 App 画。
 * 接触阴影是黑白的（RGB 全 0），没有颜色；放在任何棋盘上都通用。
+* 60.5° 下王和后的可见高度只差 0.003 格（模型本来只差 5%，投影后又压平了），
+  区分靠王冠的十字和后冠的圆球，不靠高矮。
+* 每张棋子图 384×486 解码后约 0.75 MB，12 张同时在场约 8 MB。棋盘组件如果要省
+  内存，`BitmapFactory.Options.inSampleSize` 降到一半（192 宽）画质也够。
