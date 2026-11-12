@@ -89,6 +89,8 @@ fun GameScreen(
     onNewGame: () -> Unit,
     onSettings: () -> Unit,
     onHome: () -> Unit,
+    /** 切换棋盘模式（存进设置）。 */
+    onBoardFocus: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val coach by viewModel.coachState.collectAsStateWithLifecycle()
@@ -159,7 +161,10 @@ fun GameScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= 600.dp
+            // 两栏只给横着的大屏（内屏横放）。内屏竖放约 608×859dp，虽然宽过 600dp，
+            // 但两栏会把棋盘挤到约 240dp，所以竖着的屏幕一律用上下排布，棋盘占满宽度。
+            val wide = maxWidth >= 600.dp && maxWidth > maxHeight
+            val focus = settings.boardFocus
             // 折叠 / 展开时收起开局面板，避免外屏的内联面板变成底部弹层。
             LaunchedEffect(wide) { openingPanel = false }
 
@@ -192,6 +197,8 @@ fun GameScreen(
                         drawPending = drawPending,
                         skin = skin,
                         showCoordinates = settings.showCoordinates,
+                        focus = focus,
+                        onFocus = onBoardFocus,
                         openingExpanded = openingPanel,
                         onBack = onBack,
                         onNewGame = { if (state?.phase == Phase.GAME_OVER) onNewGame() else confirm = ConfirmKind.NEW_GAME },
@@ -219,6 +226,8 @@ fun GameScreen(
                         drawPending = drawPending,
                         skin = skin,
                         showCoordinates = settings.showCoordinates,
+                        focus = focus,
+                        onFocus = onBoardFocus,
                         onBack = onBack,
                         onNewGame = { if (state?.phase == Phase.GAME_OVER) onNewGame() else confirm = ConfirmKind.NEW_GAME },
                         onSettings = onSettings,
@@ -331,6 +340,8 @@ private fun CompactGame(
     drawPending: Boolean,
     skin: BoardSkin,
     showCoordinates: Boolean,
+    focus: Boolean,
+    onFocus: (Boolean) -> Unit,
     onBack: () -> Unit,
     onNewGame: () -> Unit,
     onSettings: () -> Unit,
@@ -351,13 +362,15 @@ private fun CompactGame(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+    // 棋盘模式：收起开局条、局势条和教练气泡，棋盘左右也不留边。
+    Column(Modifier.fillMaxSize().padding(horizontal = if (focus) 0.dp else 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(46.dp),
+            Modifier.fillMaxWidth().height(46.dp).padding(horizontal = if (focus) 4.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
-            Box(Modifier.weight(1f)) { OpeningBar(coach.opening, onOpenOpening) }
+            Box(Modifier.weight(1f)) { if (!focus) OpeningBar(coach.opening, onOpenOpening) }
+            BoardFocusButton(focus, onFocus)
             Box {
                 MoreButton { menuOpen = true }
                 GameOverflowMenu(
@@ -394,15 +407,16 @@ private fun CompactGame(
             )
         }
         // 局势条放在棋盘下沿：立体棋子会探出棋盘上沿，放上面会被挡住。
-        if (coach.enabled) {
+        if (coach.enabled && !focus) {
             EvalStrip(
                 eval = coach.eval,
                 humanColor = state.humanColor,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).height(6.dp),
             )
         }
-        MyBar(state, Modifier.height(18.dp), eval = coach.eval.takeIf { coach.enabled })
-        // 教练区固定高度：气泡和提示卡切换时棋盘不跳。
+        MyBar(state, Modifier.height(18.dp).padding(horizontal = if (focus) 8.dp else 0.dp),
+            eval = coach.eval.takeIf { coach.enabled && !focus })
+        // 教练区固定高度：气泡和提示卡切换时棋盘不跳。棋盘模式下只在点了提示时出现。
         Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp, vertical = 2.dp)) {
             val hint = coach.hint
             if (coach.enabled && hint != null) {
@@ -412,7 +426,7 @@ private fun CompactGame(
                     modifier = Modifier.fillMaxSize(),
                     maxLines = 3,
                 )
-            } else {
+            } else if (!focus) {
                 CoachBubbleView(
                     coach = coach,
                     fallbackText = coachLine(state),
@@ -432,7 +446,7 @@ private fun CompactGame(
             onResign = onResign,
             onRematch = onRematch,
             onShare = onShare,
-            modifier = Modifier.padding(bottom = 4.dp),
+            modifier = Modifier.padding(bottom = 4.dp).padding(horizontal = if (focus) 8.dp else 0.dp),
         )
     }
 }
@@ -445,6 +459,8 @@ private fun WideGame(
     drawPending: Boolean,
     skin: BoardSkin,
     showCoordinates: Boolean,
+    focus: Boolean,
+    onFocus: (Boolean) -> Unit,
     openingExpanded: Boolean,
     onBack: () -> Unit,
     onNewGame: () -> Unit,
@@ -468,9 +484,10 @@ private fun WideGame(
     val p = chessyPalette()
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        // 棋盘尺寸和 M1 一样：面板 320dp + 局势条 16dp 的槽位，棋盘仍然是 492dp（高度限制不触发）。
-        val panelWidth = 320.dp
-        val boardSide = minOf(maxWidth - panelWidth - 16.dp, maxHeight)
+        // 普通：面板 320dp + 局势条 16dp 的槽位，内屏横放棋盘约 491dp。
+        // 棋盘模式：面板只留对手 / 自己 / 提示 / 按钮，压到够用（≥220dp），棋盘按高度撑满（约 584dp）。
+        val boardSide = if (focus) minOf(maxHeight, maxWidth - 220.dp - 16.dp) else minOf(maxWidth - 320.dp - 16.dp, maxHeight)
+        val panelWidth = if (focus) minOf(320.dp, maxWidth - boardSide - 16.dp) else 320.dp
 
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             ChessBoard(
@@ -489,7 +506,7 @@ private fun WideGame(
             )
 
             Spacer(Modifier.width(4.dp))
-            if (coach.enabled) {
+            if (coach.enabled && !focus) {
                 EvalBarVertical(
                     eval = coach.eval,
                     humanColor = state.humanColor,
@@ -505,6 +522,7 @@ private fun WideGame(
                     ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
                     Text("对局", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
+                    BoardFocusButton(focus, onFocus)
                     Box {
                         MoreButton { menuOpen = true }
                         GameOverflowMenu(
@@ -520,76 +538,90 @@ private fun WideGame(
                     }
                 }
                 OpponentBar(state, Modifier.height(42.dp))
-                Spacer(Modifier.height(8.dp))
-                OpeningCard(
-                    opening = coach.opening,
-                    expanded = openingExpanded,
-                    onClick = onToggleOpening,
-                )
-                Spacer(Modifier.height(8.dp))
-                EvalWords(coach.eval.takeIf { coach.enabled })
-                if (openingExpanded && coach.opening != null) {
-                    // 展开开局树时让它占满面板下半部分，棋盘不动；着法列表暂时让位。
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(p.surface)
-                            .border(1.dp, p.hairline, RoundedCornerShape(14.dp)),
-                    ) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(top = 10.dp, bottom = 22.dp),
-                        ) {
-                            OpeningPanelContent(coach.opening, coach.openingBranches)
-                        }
-                        // 内容还能往下滚时，底部渐隐，避免文字被边框硬切。
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(22.dp)
-                                .background(Brush.verticalGradient(listOf(ComposeColor.Transparent, p.surface))),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                } else {
+                if (focus) {
+                    // 棋盘模式：只在点了提示时显示提示卡，其余空着。
                     if (coach.enabled && coach.hint != null) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(12.dp))
                         HintCard(
                             hint = coach.hint,
                             onClose = onHintClose,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            maxLines = 4,
+                            maxLines = 6,
                         )
                     }
+                    Spacer(Modifier.weight(1f))
+                } else {
                     Spacer(Modifier.height(8.dp))
-                    CoachBubbleView(
-                        coach = coach,
-                        fallbackText = coachLine(state),
-                        onWhy = { coach.bubble?.ply?.let(onWhy) },
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                    OpeningCard(
+                        opening = coach.opening,
+                        expanded = openingExpanded,
+                        onClick = onToggleOpening,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "着法",
-                        color = p.textTertiary,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.6.sp,
-                        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
-                    )
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        MoveList(
-                            moves = state.moves,
-                            verdicts = coach.verdicts,
-                            coachEnabled = coach.enabled,
-                            onAskWhy = onWhy,
+                    EvalWords(coach.eval.takeIf { coach.enabled })
+                    if (openingExpanded && coach.opening != null) {
+                        // 展开开局树时让它占满面板下半部分，棋盘不动；着法列表暂时让位。
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.surface)
+                                .border(1.dp, p.hairline, RoundedCornerShape(14.dp)),
+                        ) {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(top = 10.dp, bottom = 22.dp),
+                            ) {
+                                OpeningPanelContent(coach.opening, coach.openingBranches)
+                            }
+                            // 内容还能往下滚时，底部渐隐，避免文字被边框硬切。
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(22.dp)
+                                    .background(Brush.verticalGradient(listOf(ComposeColor.Transparent, p.surface))),
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    } else {
+                        if (coach.enabled && coach.hint != null) {
+                            Spacer(Modifier.height(8.dp))
+                            HintCard(
+                                hint = coach.hint,
+                                onClose = onHintClose,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                maxLines = 4,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        CoachBubbleView(
+                            coach = coach,
+                            fallbackText = coachLine(state),
+                            onWhy = { coach.bubble?.ply?.let(onWhy) },
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth().height(58.dp),
                         )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "着法",
+                            color = p.textTertiary,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.6.sp,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                        )
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            MoveList(
+                                moves = state.moves,
+                                verdicts = coach.verdicts,
+                                coachEnabled = coach.enabled,
+                                onAskWhy = onWhy,
+                            )
+                        }
                     }
                 }
                 // 内屏的局势文字已经在右侧面板顶部，这里不再重复。
@@ -604,6 +636,7 @@ private fun WideGame(
                     onResign = onResign,
                     onRematch = onRematch,
                     onShare = onShare,
+                    vertical = focus,
                 )
             }
         }

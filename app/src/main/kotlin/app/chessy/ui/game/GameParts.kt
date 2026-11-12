@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
@@ -114,6 +116,17 @@ fun MoreButton(onClick: () -> Unit) {
     ChessyIconButton(Icons.Filled.MoreVert, "更多", onClick)
 }
 
+/** 棋盘模式开关：收起教练面板让棋盘尽量大 / 恢复。 */
+@Composable
+fun BoardFocusButton(focus: Boolean, onToggle: (Boolean) -> Unit) {
+    ChessyIconButton(
+        if (focus) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+        if (focus) "显示教练面板" else "棋盘模式",
+        { onToggle(!focus) },
+        modifier = Modifier.testTag("btn_focus"),
+    )
+}
+
 /** 对手条：字母头像、名字、副标题、思考动画、对手吃到的子 + 子力差。 */
 @Composable
 fun OpponentBar(state: GameUiState, modifier: Modifier = Modifier) {
@@ -191,16 +204,15 @@ fun GameActionRow(
     onRematch: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 竖排（内屏横放的棋盘模式：侧栏窄但高）。 */
+    vertical: Boolean = false,
 ) {
     val over = state.phase == Phase.GAME_OVER
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val buttons: @Composable (Modifier) -> Unit = { each ->
         PillButton(
             text = "悔棋",
             onClick = onUndo,
-            modifier = Modifier.weight(1f).testTag("btn_undo"),
+            modifier = each.testTag("btn_undo"),
             enabled = state.canUndo,
             height = 46.dp,
         )
@@ -208,14 +220,14 @@ fun GameActionRow(
             PillButton(
                 text = "再来一局",
                 onClick = onRematch,
-                modifier = Modifier.weight(1f).testTag("btn_rematch"),
+                modifier = each.testTag("btn_rematch"),
                 primary = true,
                 height = 46.dp,
             )
             PillButton(
                 text = "分享",
                 onClick = onShare,
-                modifier = Modifier.weight(1f).testTag("btn_share"),
+                modifier = each.testTag("btn_share"),
                 height = 46.dp,
             )
         } else {
@@ -223,7 +235,7 @@ fun GameActionRow(
                 PillButton(
                     text = "提示",
                     onClick = onHint,
-                    modifier = Modifier.weight(1f).testTag("btn_hint"),
+                    modifier = each.testTag("btn_hint"),
                     enabled = hintEnabled,
                     height = 46.dp,
                     leadingIcon = Icons.Filled.Lightbulb,
@@ -232,10 +244,21 @@ fun GameActionRow(
             PillButton(
                 text = "认输",
                 onClick = onResign,
-                modifier = Modifier.weight(1f).testTag("btn_resign"),
+                modifier = each.testTag("btn_resign"),
                 height = 46.dp,
             )
         }
+    }
+    if (vertical) {
+        Column(
+            modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { buttons(Modifier.fillMaxWidth()) }
+    } else {
+        Row(
+            modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) { buttons(Modifier.weight(1f)) }
     }
 }
 

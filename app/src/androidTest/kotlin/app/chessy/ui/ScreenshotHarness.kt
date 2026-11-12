@@ -181,6 +181,25 @@ class ScreenshotHarness {
     }
 
     @Test(timeout = 120_000)
+    fun coachFocus_light() = capture(
+        "coach_focus_light", Routes.GAME, coach = coachSampleGame(italianGame()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        runBlocking { repo.setBoardFocus(true) }
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachFocusHint_dark() = capture(
+        "coach_focus_hint_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。", pending = false)),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        runBlocking { repo.setBoardFocus(true) }
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
     fun settingsUpdate_light() = capture(
         "settings_update_light", Routes.SETTINGS,
         actions = { it.onNodeWithTag("update_section").performScrollTo() },
@@ -355,6 +374,7 @@ class ScreenshotHarness {
 
     /** 深色 / 浅色皮肤先写进 DataStore，首帧之后就会切过来。 */
     private fun SettingsRepository.applyTheme(mode: SkinMode) = runBlocking {
+        setBoardFocus(false)
         setSkin(mode)
         setSound(true)
         setHaptics(true)

@@ -495,8 +495,9 @@ fun HintCard(
             .testTag("hint_card")
             .border(1.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
     ) {
+        // 不用 fillMaxSize：Surface 会把固定高度传下来（外屏 50dp 槽位），侧栏里则按内容高度。
         Row(
-            Modifier.fillMaxSize().padding(start = 10.dp, end = 3.dp),
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (hint.pending) {

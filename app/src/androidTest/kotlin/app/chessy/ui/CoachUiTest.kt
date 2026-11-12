@@ -46,6 +46,7 @@ class CoachUiTest {
             settings.setShowEvalNumbers(false)
             settings.setAllowOnlineExplain(true)
             settings.setSkin(app.chessy.ui.settings.SkinMode.WOOD)
+            settings.setBoardFocus(false)
         }
         compose.setContent {
             ChessyUi(
@@ -76,6 +77,32 @@ class CoachUiTest {
 
         compose.onNodeWithTag("hint_close").performClick()
         compose.onNodeWithTag("hint_card").assertDoesNotExist()
+    }
+
+    @Test(timeout = 120_000)
+    fun boardFocus_hidesCoachPanel_andStillShowsHint() {
+        val coach = TestCoachController(
+            CoachUiState(
+                enabled = true,
+                eval = EvalView(0.5f, "势均力敌", null),
+                bubble = CoachBubble("它想把后调到 h5。", BubbleTone.INFO, null),
+            ),
+        )
+        launch(coach)
+        compose.onNodeWithTag("coach_bubble").assertExists()
+
+        compose.onNodeWithTag("btn_focus").performClick()
+        compose.waitUntil(5_000) { !hasTag("coach_bubble") }
+        compose.onNodeWithTag("board").assertIsDisplayed()
+
+        // 棋盘模式下点提示照样给答案
+        compose.onNodeWithTag("btn_hint").performClick()
+        compose.onNodeWithTag("hint_text").assertTextEquals(TestCoachController.HINT_TEXT)
+
+        // 收起提示、退出棋盘模式后气泡回来（提示卡和气泡共用一个位置）
+        compose.onNodeWithTag("hint_close").performClick()
+        compose.onNodeWithTag("btn_focus").performClick()
+        compose.waitUntil(5_000) { hasTag("coach_bubble") }
     }
 
     @Test(timeout = 120_000)

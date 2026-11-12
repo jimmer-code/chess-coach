@@ -27,6 +27,8 @@ data class AppSettings(
     val showEvalNumbers: Boolean = false,
     /** 允许"为什么？"联网讲解（DeepSeek）；关掉后只用离线模板。 */
     val allowOnlineExplain: Boolean = true,
+    /** 对局页的棋盘模式：收起开局条、局势条、教练气泡和着法列表，棋盘尽量大（对局页顶栏切换）。 */
+    val boardFocus: Boolean = false,
 )
 
 /** 新对局页上次的选择（性格每局随机、对玩家不可见，所以不存）。 */
@@ -63,6 +65,7 @@ class SettingsRepository(private val context: Context) {
         val assist = stringPreferencesKey("new_game_assist")
         val showEvalNumbers = booleanPreferencesKey("coach_show_numbers")
         val allowOnlineExplain = booleanPreferencesKey("coach_allow_online")
+        val boardFocus = booleanPreferencesKey("game_board_focus")
     }
 
     private val preferences = context.applicationContext.chessyDataStore.data
@@ -77,6 +80,7 @@ class SettingsRepository(private val context: Context) {
             // 旧版本没有这两个键，读到默认值（数字关、联网开）。
             showEvalNumbers = p[Keys.showEvalNumbers] ?: false,
             allowOnlineExplain = p[Keys.allowOnlineExplain] ?: true,
+            boardFocus = p[Keys.boardFocus] ?: false,
         )
     }
 
@@ -95,6 +99,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShowCoordinates(on: Boolean) = update { it[Keys.coordinates] = on }
     suspend fun setShowEvalNumbers(on: Boolean) = update { it[Keys.showEvalNumbers] = on }
     suspend fun setAllowOnlineExplain(on: Boolean) = update { it[Keys.allowOnlineExplain] = on }
+    suspend fun setBoardFocus(on: Boolean) = update { it[Keys.boardFocus] = on }
 
     suspend fun setNewGamePrefs(prefs: NewGamePrefs) = update {
         it[Keys.elo] = prefs.opponentElo

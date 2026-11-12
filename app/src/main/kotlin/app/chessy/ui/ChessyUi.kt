@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -42,6 +43,7 @@ import app.chessy.ui.settings.SkinMode
 import app.chessy.ui.sound.GameSounds
 import app.chessy.ui.theme.ChessyTheme
 import app.chessy.ui.theme.chessyPalette
+import kotlinx.coroutines.launch
 
 object Routes {
     const val HOME = "home"
@@ -120,6 +122,7 @@ private fun ChessyNavHost(
     coach: CoachController,
 ) {
     val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
 
     NavHost(navController = navController, startDestination = startRoute) {
         composable(Routes.HOME) {
@@ -162,6 +165,7 @@ private fun ChessyNavHost(
                 onBack = { navController.popBackStack() },
                 onNewGame = { navController.navigate(Routes.NEW_GAME) { launchSingleTop = true } },
                 onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                onBoardFocus = { on -> scope.launch { settings.setBoardFocus(on) } },
                 onHome = {
                     if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
                         navController.navigate(Routes.HOME) { launchSingleTop = true }
