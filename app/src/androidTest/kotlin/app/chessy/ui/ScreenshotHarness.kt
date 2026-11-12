@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +43,22 @@ import java.io.FileOutputStream
 
 /**
  * 截图用的测试脚手架：用脚本控制器渲染真实界面，然后对窗口做 PixelCopy 存 PNG。
+ *
+ * **默认不运行**：只有传了 `-e screenshots true` 才执行，否则每个测试按 assumption skipped，
+ * `connectedDebugAndroidTest` 不会写图。截图命令（先设窗口尺寸，再跑，最后 reset）：
+ *
+ * ```
+ * adb shell wm size 1168x1712 && adb shell wm density 440
+ * adb shell am instrument -w -e screenshots true -e class app.chessy.ui.ScreenshotHarness \
+ *     -e suffix outer app.chessy.test/androidx.test.runner.AndroidJUnitRunner
+ *
+ * adb shell wm size 2364x1672 && adb shell wm density 440
+ * adb shell am instrument -w -e screenshots true -e class app.chessy.ui.ScreenshotHarness \
+ *     -e suffix inner app.chessy.test/androidx.test.runner.AndroidJUnitRunner
+ *
+ * adb shell wm size reset && adb shell wm density reset
+ * ```
+ * PNG 写到 app 的内部 files 目录，用 `adb pull /data/data/app.chessy/files/...` 拉出来。
  *
  * 为什么不用 `adb shell screencap`：这台模拟器是无窗口的 ATD 镜像，SurfaceFlinger 的
  * composition list 是空的，`screencap` / `screenrecord` 只能拿到全黑图；Compose 的窗口捕获
@@ -51,6 +69,13 @@ class ScreenshotHarness {
 
     @get:Rule
     val compose = createComposeRule()
+
+    /** 没有 -e screenshots true 时整个类跳过，避免 connectedDebugAndroidTest 每次写一堆图。 */
+    @Before
+    fun requireScreenshotsEnabled() {
+        val enabled = InstrumentationRegistry.getArguments().getString("screenshots") == "true"
+        Assume.assumeTrue("截图工具：加 -e screenshots true 才会执行", enabled)
+    }
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val suffix: String

@@ -1,12 +1,12 @@
 package app.chessy.ui.newgame
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,14 +36,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +53,8 @@ import app.chessy.game.AssistLevel
 import app.chessy.game.SideChoice
 import app.chessy.game.eloLevelName
 import app.chessy.ui.ContentMaxWidth
+import app.chessy.ui.LocalAppSettings
+import app.chessy.ui.LocalSounds
 import app.chessy.ui.common.ChessyIconButton
 import app.chessy.ui.common.HairlineDivider
 import app.chessy.ui.common.PillButton
@@ -62,6 +66,13 @@ import app.chessy.ui.theme.MonoNumberStyle
 import app.chessy.ui.theme.chessyPalette
 import kotlin.math.roundToInt
 
+/** 宽屏两栏布局的内容宽度上限（内屏 860dp，左右各留 20dp）。 */
+private val WideContentMaxWidth = 820.dp
+
+/**
+ * 新对局页。宽屏（≥ 600dp）两栏：左 = 对手难度 + 自适应，右 = 执子 + 辅助；
+ * 紧凑（外屏）单栏：辅助档位用三段选择 + 当前项一行说明，保证首屏看到全部选项。
+ */
 @Composable
 fun NewGameScreen(
     viewModel: NewGameViewModel,
@@ -70,35 +81,77 @@ fun NewGameScreen(
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val p = chessyPalette()
-    val settings = app.chessy.ui.LocalAppSettings.current
-    val sounds = app.chessy.ui.LocalSounds.current
+    val settings = LocalAppSettings.current
+    val sounds = LocalSounds.current
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .background(p.background),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
-            Text("新对局", color = p.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        }
+        val wide = maxWidth >= 600.dp
+        val contentMax = if (wide) WideContentMaxWidth else ContentMaxWidth
 
-        Column(
-            Modifier
-                .weight(1f)
-                .widthIn(max = ContentMaxWidth)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            // 难度 / 分数
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                Modifier
+                    .widthIn(max = contentMax)
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChessyIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
+                Text("新对局", color = p.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            if (wide) {
+                WideOptions(
+                    ui = ui,
+                    viewModel = viewModel,
+                    contentMax = contentMax,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                CompactOptions(
+                    ui = ui,
+                    viewModel = viewModel,
+                    contentMax = contentMax,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            StartBar(
+                contentMax = contentMax,
+                onStart = {
+                    if (settings.sound) sounds?.play("game_start")
+                    viewModel.start(onStarted)
+                },
+            )
+        }
+    }
+}
+
+/** 宽屏：左栏难度 + 自适应，右栏执子 + 辅助（三行带说明），开始按钮在底部横跨两栏。 */
+@Composable
+private fun WideOptions(
+    ui: NewGameViewModel.Ui,
+    viewModel: NewGameViewModel,
+    contentMax: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .widthIn(max = contentMax)
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             SectionLabel("对手难度")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             if (ui.adaptive) {
                 AdaptivePanel(elo = viewModel.adaptiveElo(), games = ui.rating.games)
             } else {
@@ -108,77 +161,140 @@ fun NewGameScreen(
                     onEloChangeFinished = viewModel::persistElo,
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             AdaptiveSwitch(enabled = ui.adaptive, onToggle = viewModel::setAdaptive)
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(8.dp))
+        }
 
-            // 执子
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             SectionLabel("你执哪一方")
-            Spacer(Modifier.height(10.dp))
-            SegmentedChoice(
-                options = listOf(
-                    SideChoice.WHITE to "执白",
-                    SideChoice.BLACK to "执黑",
-                    SideChoice.RANDOM to "随机",
-                ),
-                selected = ui.side,
-                onSelect = viewModel::setSide,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(26.dp))
-
-            // 辅助档位
+            Spacer(Modifier.height(8.dp))
+            SideChoiceRow(selected = ui.side, onSelect = viewModel::setSide)
+            Spacer(Modifier.height(20.dp))
             SectionLabel("辅助档位")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistLevel.entries.forEach { level ->
                     AssistRow(
                         level = level,
                         selected = ui.assist == level,
                         onClick = { viewModel.setAssist(level) },
+                        height = 56.dp,
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                "教练讲解、威胁提示和三级提示下个版本开放，现在先按这个档位记下来。",
-                color = p.textTertiary,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                "教练功能下个版本开放",
+                color = chessyPalette().textTertiary,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
             )
-            Spacer(Modifier.height(20.dp))
         }
+    }
+}
 
-        Column(
-            Modifier
-                .widthIn(max = ContentMaxWidth)
-                .fillMaxWidth()
-                .background(p.background),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(14.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, p.background),
-                        ),
-                    ),
+/** 紧凑：单栏，辅助档位改三段选择，只显示当前项的一行说明。 */
+@Composable
+private fun CompactOptions(
+    ui: NewGameViewModel.Ui,
+    viewModel: NewGameViewModel,
+    contentMax: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val p = chessyPalette()
+    Column(
+        modifier
+            .widthIn(max = contentMax)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+    ) {
+        SectionLabel("对手难度")
+        Spacer(Modifier.height(8.dp))
+        if (ui.adaptive) {
+            AdaptivePanel(elo = viewModel.adaptiveElo(), games = ui.rating.games)
+        } else {
+            LevelPanel(
+                elo = ui.elo,
+                onEloChange = viewModel::setElo,
+                onEloChangeFinished = viewModel::persistElo,
             )
-            HairlineDivider()
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                PillButton(
-                    text = "开始",
-                    onClick = {
-                        if (settings.sound) sounds?.play("game_start")
-                        viewModel.start(onStarted)
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("new_game_start"),
-                    primary = true,
-                    height = 52.dp,
-                    fontSize = 16.sp,
-                )
-            }
+        }
+        Spacer(Modifier.height(8.dp))
+        AdaptiveSwitch(enabled = ui.adaptive, onToggle = viewModel::setAdaptive)
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel("你执哪一方")
+        Spacer(Modifier.height(8.dp))
+        SideChoiceRow(selected = ui.side, onSelect = viewModel::setSide)
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel("辅助档位")
+        Spacer(Modifier.height(8.dp))
+        SegmentedChoice(
+            options = AssistLevel.entries.map { it to assistTitle(it) },
+            selected = ui.assist,
+            onSelect = viewModel::setAssist,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            assistDescription(ui.assist),
+            color = p.textSecondary,
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "教练功能下个版本开放",
+            color = p.textTertiary,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun SideChoiceRow(selected: SideChoice, onSelect: (SideChoice) -> Unit) {
+    SegmentedChoice(
+        options = listOf(
+            SideChoice.WHITE to "执白",
+            SideChoice.BLACK to "执黑",
+            SideChoice.RANDOM to "随机",
+        ),
+        selected = selected,
+        onSelect = onSelect,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun StartBar(contentMax: Dp, onStart: () -> Unit) {
+    val p = chessyPalette()
+    Column(
+        Modifier
+            .widthIn(max = contentMax)
+            .fillMaxWidth()
+            .background(p.background),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, p.background))),
+        )
+        HairlineDivider()
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+            PillButton(
+                text = "开始",
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth().testTag("new_game_start"),
+                primary = true,
+                height = 50.dp,
+                fontSize = 16.sp,
+            )
         }
     }
 }
@@ -191,7 +307,7 @@ private fun LevelPanel(elo: Int, onEloChange: (Int) -> Unit, onEloChangeFinished
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().border(1.dp, p.hairline, RoundedCornerShape(18.dp)),
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     "$elo",
@@ -217,9 +333,9 @@ private fun LevelPanel(elo: Int, onEloChange: (Int) -> Unit, onEloChangeFinished
                     modifier = Modifier.padding(bottom = 5.dp),
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             TierRow(elo = elo, onSelect = onEloChange)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
             LevelSlider(elo, onValueChange = onEloChange, onValueChangeFinished = onEloChangeFinished)
         }
     }
@@ -306,7 +422,7 @@ private fun AdaptivePanel(elo: Int, games: Int) {
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().border(1.dp, p.hairline, RoundedCornerShape(18.dp)),
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 "根据你的战绩自动调整，对手约 $elo 分 · ${eloLevelName(elo)}",
                 color = p.textPrimary,
@@ -314,7 +430,7 @@ private fun AdaptivePanel(elo: Int, games: Int) {
                 fontWeight = FontWeight.Medium,
                 lineHeight = 22.sp,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 if (games == 0) "还没有计分的对局，先从 800 分起步。"
                 else "已经下了 $games 局，赢强手会涨得更多。",
@@ -338,7 +454,7 @@ private fun AdaptiveSwitch(enabled: Boolean, onToggle: (Boolean) -> Unit) {
             .clickable { onToggle(!enabled) },
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -360,24 +476,26 @@ private fun AdaptiveSwitch(enabled: Boolean, onToggle: (Boolean) -> Unit) {
     }
 }
 
+private fun assistTitle(level: AssistLevel): String = when (level) {
+    AssistLevel.FULL -> "全辅助"
+    AssistLevel.MODERATE -> "适度"
+    AssistLevel.OFF -> "关闭"
+}
+
+private fun assistDescription(level: AssistLevel): String = when (level) {
+    AssistLevel.FULL -> "开局讲解、威胁提示、三级提示全开"
+    AssistLevel.MODERATE -> "只在你要的时候提示"
+    AssistLevel.OFF -> "纯对弈，不开教练"
+}
+
 @Composable
-private fun AssistRow(level: AssistLevel, selected: Boolean, onClick: () -> Unit) {
+private fun AssistRow(level: AssistLevel, selected: Boolean, onClick: () -> Unit, height: Dp = 52.dp) {
     val p = chessyPalette()
     val shape = RoundedCornerShape(14.dp)
-    val title = when (level) {
-        AssistLevel.FULL -> "全辅助"
-        AssistLevel.MODERATE -> "适度"
-        AssistLevel.OFF -> "关闭"
-    }
-    val description = when (level) {
-        AssistLevel.FULL -> "开局讲解、威胁提示、三级提示都开着"
-        AssistLevel.MODERATE -> "只在你要的时候提示"
-        AssistLevel.OFF -> "纯对弈，不开教练"
-    }
     Row(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(height)
             .clip(shape)
             .background(if (selected) p.accentSoft else p.surface)
             .border(if (selected) 1.5.dp else 1.dp, if (selected) p.accent else p.hairline, shape)
@@ -396,8 +514,8 @@ private fun AssistRow(level: AssistLevel, selected: Boolean, onClick: () -> Unit
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(description, color = p.textSecondary, fontSize = 11.sp, maxLines = 1)
+            Text(assistTitle(level), color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(assistDescription(level), color = p.textSecondary, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
