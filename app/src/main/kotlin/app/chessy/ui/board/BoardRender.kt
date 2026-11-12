@@ -214,7 +214,7 @@ fun DrawScope.drawBoardScene(
 ) {
     if (BoardRenderStats.enabled) BoardRenderStats.draws++
 
-    drawRect(colors.background)
+    // 外框之外保持透明：页面底色透出来，不再画 skin.background 的方框。
     drawBoardFrame(geometry, colors)
     if (art != null) {
         drawBoardImage(art, geometry)
@@ -279,17 +279,25 @@ fun DrawScope.drawBoardScene(
 }
 
 private fun DrawScope.drawBoardFrame(geometry: BoardGeometry, colors: BoardColors) {
-    val f = geometry.framePx
-    val topLeft = Offset(geometry.boardLeft - f, geometry.boardTop - f)
-    val size = Size(geometry.boardSizePx + f * 2f, geometry.boardSizePx + f * 2f)
-    val corner = CornerRadius(f * 0.28f)
-    drawRoundRect(color = colors.frameBand, topLeft = topLeft, size = size, cornerRadius = corner)
+    // 不对称外框：左/下是放坐标的宽带，上/右是细边；只填这一圈，外面不画任何底色。
+    val left = geometry.frameOuterLeft
+    val top = geometry.frameOuterTop
+    val right = geometry.frameOuterRight
+    val bottom = geometry.frameOuterBottom
+    if (right <= left || bottom <= top) return
+    val corner = CornerRadius((geometry.frameTopPx * 0.7f).coerceAtLeast(1f))
+    drawRoundRect(
+        color = colors.frameBand,
+        topLeft = Offset(left, top),
+        size = Size(right - left, bottom - top),
+        cornerRadius = corner,
+    )
     drawRoundRect(
         color = colors.frameEdge,
-        topLeft = topLeft,
-        size = size,
+        topLeft = Offset(left, top),
+        size = Size(right - left, bottom - top),
         cornerRadius = corner,
-        style = Stroke(width = (f * 0.05f).coerceAtLeast(1f)),
+        style = Stroke(width = 1.5f),
     )
 }
 

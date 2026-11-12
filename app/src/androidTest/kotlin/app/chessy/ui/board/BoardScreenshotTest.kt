@@ -2,9 +2,11 @@ package app.chessy.ui.board
 
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -22,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.ceil
 
 /**
  * 截图测试：只在 `adb shell am instrument ... -e boardshots true` 时运行，默认跳过。
@@ -125,6 +128,8 @@ class BoardScreenshotTest {
         return out
     }
 
+    private val SHOT_TOP_PADDING_PX = 6
+
     @Test(timeout = 120_000)
     fun renderBoards() {
         val enabled = InstrumentationRegistry.getArguments().getString("boardshots") == "true"
@@ -136,8 +141,23 @@ class BoardScreenshotTest {
         compose.setContent {
             val shot = state.value
             val density = LocalDensity.current
+            val geometry = TestBoardMetrics.geometry(
+                componentPx = shot.sizePx,
+                flipped = shot.flipped,
+                showCoordinates = shot.showCoordinates,
+                skin = shot.skin,
+            )
+            // 头顶实际贴着组件上界；截图再留 6px，确保十字/马鬃顶端不顶到图片边。
+            val overflow = ceil(geometry.topOverflowPx).toInt() + SHOT_TOP_PADDING_PX
             val side = with(density) { shot.sizePx.toDp() }
-            Box(Modifier.size(side)) {
+            val shotHeight = with(density) { (shot.sizePx + overflow).toDp() }
+            Box(
+                Modifier
+                    .size(side, shotHeight)
+                    .background(BoardColors.fallback(shot.skin).background)
+                    .testTag("boardShot"),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
                 ChessBoard(
                     fen = shot.fen,
                     skin = shot.skin,
@@ -156,8 +176,9 @@ class BoardScreenshotTest {
         for (shot in configs) {
             state.value = shot
             settle(500)
+            val geometry = boardGeometry(shot)
+            val overflow = ceil(geometry.topOverflowPx).toInt() + SHOT_TOP_PADDING_PX
             if (shot.drag != null) {
-                val geometry = boardGeometry(shot)
                 // 保持按住不放，截下拖动中的状态（目标格提示 + 格子名标签）。
                 compose.onNodeWithTag("board").performTouchInput {
                     down(geometry.squareCenter(shot.drag.first))
@@ -165,20 +186,18 @@ class BoardScreenshotTest {
                 }
                 settle(400)
                 compose.mainClock.advanceTimeBy(300)
-                capture(shot.name, shot.sizePx)
+                capture(shot.name, shot.sizePx, shot.sizePx + overflow)
                 compose.onNodeWithTag("board").performTouchInput { up() }
                 settle(200)
                 continue
             }
             if (shot.select != null) {
-                val geometry = boardGeometry(shot)
                 compose.onNodeWithTag("board").performTouchInput {
                     click(geometry.squareCenter(shot.select))
                 }
                 settle(400)
             }
             if (shot.promotion != null) {
-                val geometry = boardGeometry(shot)
                 compose.onNodeWithTag("board").performTouchInput {
                     click(geometry.squareCenter(shot.promotion.first))
                 }
@@ -191,7 +210,7 @@ class BoardScreenshotTest {
             }
             // 脉动标记停在固定的相位，截图可复现。
             compose.mainClock.advanceTimeBy(300)
-            capture(shot.name, shot.sizePx)
+            capture(shot.name, shot.sizePx, shot.sizePx + overflow)
         }
     }
 
@@ -211,12 +230,12 @@ class BoardScreenshotTest {
         compose.mainClock.advanceTimeByFrame()
     }
 
-    private fun capture(name: String, expectedSize: Int) {
+    private fun capture(name: String, expectedWidth: Int, expectedHeight: Int) {
         compose.mainClock.advanceTimeByFrame()
-        val bitmap = compose.onNodeWithTag("board").captureToImage().asAndroidBitmap()
-        check(bitmap.width == expectedSize && bitmap.height == expectedSize) {
-            "截图 ${bitmap.width}x${bitmap.height}，期望 ${expectedSize}x$expectedSize：" +
-                "先把模拟器 wm size 调到至少 ${expectedSize + 200}x${expectedSize + 200}"
+        val bitmap = compose.onNodeWithTag("boardShot").captureToImage().asAndroidBitmap()
+        check(bitmap.width == expectedWidth && bitmap.height == expectedHeight) {
+            "截图 ${bitmap.width}x${bitmap.height}，期望 ${expectedWidth}x$expectedHeight：" +
+                "先把模拟器 wm size 调到至少 ${expectedWidth + 200}x${expectedHeight + 200}"
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = File(context.getExternalFilesDir(null), "T-8-shots").apply { mkdirs() }

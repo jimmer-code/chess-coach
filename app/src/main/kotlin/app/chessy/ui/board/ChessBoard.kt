@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -163,19 +162,31 @@ fun ChessBoard(
         }
         val sidePx = with(density) { side.toPx() }.roundToInt().coerceAtLeast(8)
 
-        // skin.json 很小，先单独解析它拿到顶部预留；素材图再按算出来的格子像素后台解码。
+        // 先量 skin.json 里棋子可见头顶的高度；素材图再按算出来的格子像素后台解码。
         // 换 35° 原型素材（widthSquares / anchorYInSquare 变了）时几何自动跟着变。
-        val specState = produceState<SkinSpec?>(initialValue = SkinSpecCache.peek(skin), skin) {
-            value = SkinSpecCache.peek(skin) ?: SkinSpecCache.get(context, skin)
+        val metricsState = produceState<SkinMetrics?>(
+            initialValue = SkinMetricsCache.peek(skin),
+            skin,
+        ) {
+            value = SkinMetricsCache.peek(skin) ?: loadSkinMetrics(context, skin)
         }
-        val headroom = specState.value?.headroomSquares ?: BoardGeometry.DEFAULT_HEADROOM_SQUARES
-        val frameSquares = if (showCoordinates) {
-            BoardGeometry.FRAME_SQUARES
+        val headroom = metricsState.value?.visibleHeadroomSquares
+            ?: BoardGeometry.DEFAULT_HEADROOM_SQUARES
+        val frameSide = if (showCoordinates) {
+            BoardGeometry.FRAME_LEFT
         } else {
-            BoardGeometry.FRAME_SQUARES_NO_COORDS
+            BoardGeometry.FRAME_NO_COORDS
         }
-        val geometry = remember(sidePx, flipped, headroom, frameSquares) {
-            BoardGeometry(sidePx, flipped, headroom, frameSquares)
+        val geometry = remember(sidePx, flipped, headroom, frameSide) {
+            BoardGeometry(
+                componentPx = sidePx,
+                flipped = flipped,
+                headroomSquares = headroom,
+                frameLeftSquares = frameSide,
+                frameBottomSquares = frameSide,
+                frameTopSquares = BoardGeometry.FRAME_TOP,
+                frameRightSquares = BoardGeometry.FRAME_RIGHT,
+            )
         }
         val cellPx = geometry.cellPx
 
@@ -265,7 +276,6 @@ fun ChessBoard(
         Canvas(
             Modifier
                 .size(side)
-                .clipToBounds()
                 .pointerInput(geometry) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)

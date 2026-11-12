@@ -46,23 +46,6 @@ internal data class SpriteSpec(
     val anchorYInSquare: Float,
 )
 
-/**
- * 后排棋子头顶高出棋盘上沿多少格（整张图，不是可见轮廓）：
- * 图高 = `height / width × widthSquares` 格，锚点在图上 `anchorY / height`，
- * 锚点又在格子上沿下 `anchorYInSquare` 格，所以头顶在棋盘上沿上方
- * `anchorY / height × 图高 − anchorYInSquare` 格。取所有棋子里最大的。
- *
- * 换 35° 原型素材（widthSquares 更大、anchorYInSquare 不同）时这个值自动变大，
- * 组件顶部预留和外框都跟着变，不需要改代码。
- */
-internal val SkinSpec.headroomSquares: Float
-    get() {
-        val spriteHeightSquares = sprite.height.toFloat() / sprite.width * sprite.widthSquares
-        return pieces.values.maxOfOrNull { piece ->
-            piece.anchorY / sprite.height * spriteHeightSquares - sprite.anchorYInSquare
-        }?.coerceAtLeast(0f) ?: 0f
-    }
-
 @Serializable
 internal data class PieceSpec(
     val file: String,
@@ -71,6 +54,58 @@ internal data class PieceSpec(
     val anchorY: Float,
     val heightSquares: Float = 0f,
 )
+
+/**
+ * 皮肤素材的运行时度量。`visibleHeadroomSquares` 是**可见**棋子头顶（alpha 包围盒）
+ * 高出棋盘上沿多少格，取所有棋子里最大的。用它而不是整张图的透明边，35° 原型素材
+ * 下算出来约 0.87 格；整张图会到 0.97，棋盘会被不必要地缩小。
+ *
+ * 素材/锚点变化时自动重算，组件顶部预留跟着变。
+ */
+internal class SkinMetrics(
+    val spec: SkinSpec,
+    val visibleHeadroomSquares: Float,
+)
+
+internal object SkinMetricsCache {
+    private val entries = HashMap<String, SkinMetrics>()
+
+    fun peek(skin: BoardSkin): SkinMetrics? = synchronized(entries) { entries[skin.assetDir] }
+
+    fun put(skin: BoardSkin, metrics: SkinMetrics) {
+        synchronized(entries) { entries[skin.assetDir] = metrics }
+    }
+}
+
+/** 后台解析 skin.json 并量出可见头顶高度；每个皮肤只算一次。 */
+internal suspend fun loadSkinMetrics(context: Context, skin: BoardSkin): SkinMetrics =
+    withContext(Dispatchers.IO) {
+        SkinMetricsCache.peek(skin)?.let { return@withContext it }
+        val spec = SkinSpecCache.get(context, skin)
+        val sprite = spec.sprite
+        val spriteHeightSquares = sprite.height.toFloat() / sprite.width * sprite.widthSquares
+        val thumbW = (sprite.width / 4).coerceAtLeast(1)
+        val thumbH = (sprite.height / 4).coerceAtLeast(1)
+        var maxHead = 0f
+        for ((key, piece) in spec.pieces) {
+            if (key.length != 2) continue
+            val thumb = decodeScaled(
+                context,
+                "art/${skin.assetDir}/${piece.file}",
+                sprite.width,
+                sprite.height,
+                thumbW,
+                thumbH,
+            )
+            val bounds = PieceAlphaBoundsCache.compute(thumb)
+            thumb.recycle()
+            val sourceTop = bounds.top.toFloat() * sprite.height / thumb.height
+            val topAboveAnchor = (piece.anchorY - sourceTop) / sprite.height * spriteHeightSquares
+            val head = topAboveAnchor - sprite.anchorYInSquare
+            if (head > maxHead) maxHead = head
+        }
+        SkinMetrics(spec, maxHead.coerceAtLeast(0f)).also { SkinMetricsCache.put(skin, it) }
+    }
 
 /** 一套皮肤的颜色。值来自 skin.json 的 colors 段，解析一次。 */
 @Immutable
