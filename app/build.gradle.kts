@@ -23,6 +23,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "CMD_GATEWAY_KEY", "\"${lp("cmd.key")}\"")
         buildConfigField("String", "OPENCODE_GATEWAY_KEY", "\"${lp("opencode.key")}\"")
@@ -78,4 +79,14 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.compose.material.icons.extended)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.kotlin.test)
+}
+
+// Room schema 导出到 app/schemas/（进 Git，审查表结构用）
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
