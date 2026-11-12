@@ -53,10 +53,18 @@ class EngineHub(
 
     override val isReady: Boolean get() = maia.isLoaded
 
+    /** 有对局要用 Maia（调过 preload）；回到前台时据此重新预加载被释放的模型。 */
+    private var wanted = false
+
     override fun preload() {
+        wanted = true
         if (maia.isLoaded) return
         if (loadJob?.isActive == true) return
-        loadJob = scope.launch(Dispatchers.IO) { maia.load() }
+        // 加载失败不能抛到 scope 里（没有异常处理器会直接崩 App）：吞掉，awaitReady 返回 false，
+        // 控制器据此发 GameEvent.Error，回前台 / 点重试时再试。
+        loadJob = scope.launch(Dispatchers.IO) {
+            try { maia.load() } catch (e: Exception) { android.util.Log.w("EngineHub", "Maia 加载失败", e) }
+        }
     }
 
     override suspend fun awaitReady(): Boolean {
@@ -94,6 +102,8 @@ class EngineHub(
     override fun onAppForeground() {
         releaseJob?.cancel()
         releaseJob = null
+        // 后台超过 60 秒模型已释放：回来就在后台重新加载，不等到电脑要走时才卡一下
+        if (wanted) preload()
     }
 
     companion object {
