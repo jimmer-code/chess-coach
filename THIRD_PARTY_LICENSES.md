@@ -13,3 +13,16 @@
 | python-chess | 仅开发期数据生成用（`tools/openings/build.py`），不进入 App | GPL-3.0 | https://github.com/niklasf/python-chess |
 | Stockfish（sf_19） | 教练引擎 | GPL-3.0 | github.com/official-stockfish/Stockfish |
 | Stockfish NNUE 网络（nn-1a298aa575a0.nnue） | 局面评估权重 | GPL-3.0 | tests.stockfishchess.org |
+
+## art/ 用到的美术素材（离线渲染，不进 App 安装包）
+
+全部来自 [Poly Haven](https://polyhaven.com)，许可 **CC0 1.0 Universal**。
+明细见 `art/SOURCES.md`。
+
+| 素材 | 用途 | 许可 | 来源 |
+|---|---|---|---|
+| Poly Haven `chess_set`（模型 + 贴图） | 12 个棋子的模型，方向 A 的棋子材质 | CC0 | https://polyhaven.com/a/chess_set |
+| Poly Haven `white_maple_veneer` | 方向 A 浅色格 | CC0 | https://polyhaven.com/a/white_maple_veneer |
+| Poly Haven `american_walnut_veneer` | 方向 A 深色格 | CC0 | https://polyhaven.com/a/american_walnut_veneer |
+| Poly Haven `black_walnut_veneer_01` | 方向 C 棋盘 | CC0 | https://polyhaven.com/a/black_walnut_veneer_01 |
+| Poly Haven HDRI `studio_small_09` / `studio_kontrast_03` / `studio_kontrast_01` | 三个方向的环境光 | CC0 | https://polyhaven.com/a/studio_small_09 等 |
