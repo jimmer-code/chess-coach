@@ -2,8 +2,10 @@ package app.chessy.engine
 
 import android.content.Context
 import android.os.PowerManager
+import app.chessy.coaching.CoachEngine
 import app.chessy.maia.MaiaEngine
 import app.chessy.maia.MaiaResult
+import app.chessy.sf.SfResult
 import app.chessy.sf.StockfishEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +31,7 @@ class EngineHub(
     context: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val releaseDelayMs: Long = RELEASE_DELAY_MS,
-) : EngineHost {
+) : CoachEngine {
 
     private val appContext = context.applicationContext
     private val maia = MaiaEngine(appContext)
@@ -43,7 +45,12 @@ class EngineHub(
     private val _thermalStatus = MutableStateFlow(PowerManager.THERMAL_STATUS_NONE)
 
     /** PowerManager 的温控等级（THERMAL_STATUS_*），M2 用它给 Stockfish 限额降档。 */
-    val thermalStatus: StateFlow<Int> = _thermalStatus
+    override val thermalStatus: StateFlow<Int> = _thermalStatus
+
+    private val _inForeground = MutableStateFlow(true)
+
+    /** App 是否在前台（onAppBackground/onAppForeground 驱动），M2 教练层据此停 / 恢复分析。 */
+    override val inForeground: StateFlow<Boolean> = _inForeground
 
     init {
         val pm = appContext.getSystemService(PowerManager::class.java)
@@ -87,7 +94,12 @@ class EngineHub(
         engine
     }
 
+    /** M2 教练层的分析入口（CoachEngine.Analyzer）：懒启动 Stockfish 后按节点限额分析。 */
+    override suspend fun analyze(fen: String, nodes: Long, multiPv: Int): SfResult =
+        stockfish().analyze(fen, nodes, multiPv)
+
     override fun onAppBackground() {
+        _inForeground.value = false
         releaseJob?.cancel()
         releaseJob = scope.launch(Dispatchers.IO) {
             delay(releaseDelayMs)
@@ -100,6 +112,7 @@ class EngineHub(
     }
 
     override fun onAppForeground() {
+        _inForeground.value = true
         releaseJob?.cancel()
         releaseJob = null
         // 后台超过 60 秒模型已释放：回来就在后台重新加载，不等到电脑要走时才卡一下
