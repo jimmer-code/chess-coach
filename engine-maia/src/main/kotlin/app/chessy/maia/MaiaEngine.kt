@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -189,11 +190,18 @@ class MaiaEngine(context: Context, private val threads: Int = 2) : Closeable {
             result
         }
 
-    override fun close() {
-        session?.close()
-        session = null
-        env = null
-        isLoaded = false
+    /**
+     * 释放 OrtSession（进后台 60 秒后由 App 调用）。和 predict 共用同一把锁，
+     * 正在推理时会等它结束（约 100ms）再释放，避免用到已关闭的 session。
+     */
+    override fun close() = runBlocking {
+        mutex.withLock {
+            session?.close()
+            session = null
+            env = null
+            isLoaded = false
+            synchronized(cache) { cache.clear() }
+        }
     }
 
     internal companion object {
