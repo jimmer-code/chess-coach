@@ -6,3 +6,5 @@
 |---|---|---|---|
 | AndroidX / Jetpack Compose | 界面 | Apache-2.0 | Google Maven |
 | kotlinx.coroutines | 并发 | Apache-2.0 | Maven Central |
+| Lichess chess-openings 数据 | 开局名称、ECO、着法线路（`openings/src/main/resources/openings/openings.json`） | CC0-1.0 | https://github.com/lichess-org/chess-openings |
+| python-chess | 仅开发期数据生成用（`tools/openings/build.py`），不进入 App | GPL-3.0 | https://github.com/niklasf/python-chess |
