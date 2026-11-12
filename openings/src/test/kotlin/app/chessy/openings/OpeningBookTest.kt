@@ -80,6 +80,23 @@ class OpeningBookTest {
     }
 
     @Test
+    fun identifyFindsNameFromNonShortestLine() {
+        // 同一个名字有多条 PGN 线路时，非最短线路的终局面也必须识别成这个名字。
+        // 这里是 Queen's Gambit Declined: Orthodox Defense, Rubinstein Variation 的最长一条（18 个半回合）。
+        val key = "r1bqr1k1/1ppnbppp/p4n2/3p2B1/3P4/2NBPN2/PPQ2PPP/R3K2R w KQ -"
+        val info = OpeningBook.lookup(key)
+        assertNotNull(info)
+        assertEquals(
+            "Queen's Gambit Declined: Orthodox Defense, Rubinstein Variation",
+            info.nameEn,
+        )
+        val identified = OpeningBook.identify(listOf(key))
+        assertNotNull(identified)
+        assertEquals(info, identified.first)
+        assertEquals(0, identified.second)
+    }
+
+    @Test
     fun identifyKeepsLastNamedPositionAfterLeavingBook() {
         // 6...Kxf7 7.Qf3+ 都不在开局库里，应停在 6.Nxf7 的炸肝攻击。
         val identified = OpeningBook.identify(friedLiverLine)

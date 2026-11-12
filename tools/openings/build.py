@@ -174,16 +174,17 @@ def main():
     print(f"Lichess {REPO} @ {COMMIT}")
     print(f"原始行数 {len(rows)}")
 
-    # 同一名字可能有多条线路；按 README 约定取最短的一条（平手时按 PGN 字典序）。
+    # 每一行 PGN 的终局面都要收录（同一名字的不同线路往往走到不同局面）。
+    # 另外给每个名字记下最短线路（平手按 PGN 字典序），用于取 ECO、定位思路卡。
     best = {}
-    used_everywhere = {}
+    rows_by_position = {}
     for eco, name, pgn in rows:
         uci, path = play_line(pgn)
         key = path[-1]
         candidate = (len(uci), pgn, eco, uci, key)
         if name not in best or candidate[:2] < best[name][:2]:
             best[name] = candidate
-        used_everywhere.setdefault(key, []).append(name)
+        rows_by_position.setdefault(key, []).append((name, eco, uci))
 
     # 一个局面只保留一个名字：优先有思路卡的，其次线路最短，再按名字字典序。
     ideas_src = json.loads(IDEAS_SRC.read_text(encoding="utf-8"))
@@ -191,13 +192,18 @@ def main():
     card_names = {c["name"] for c in cards}
 
     by_position = {}
-    for name, (_, pgn, eco, uci, key) in best.items():
-        rank = (name not in card_names, len(uci), name)
-        prev = by_position.get(key)
-        if prev is None or rank < prev[0]:
-            by_position[key] = (rank, name, eco, uci)
+    for key, entries in rows_by_position.items():
+        for name, eco, uci in entries:
+            rank = (name not in card_names, len(uci), name)
+            prev = by_position.get(key)
+            if prev is None or rank < prev[0]:
+                by_position[key] = (rank, name, eco, uci)
 
-    collisions = {k: v for k, v in used_everywhere.items() if len(set(v)) > 1}
+    collisions = {
+        key: sorted({entry[0] for entry in entries})
+        for key, entries in rows_by_position.items()
+        if len({entry[0] for entry in entries}) > 1
+    }
 
     families = {}
     for name in best:
@@ -206,28 +212,29 @@ def main():
 
     family_id = {en: fid for fid, en in families.items()}
 
+    # 名字表每个名字只存一次（ECO 取该名字最短线路那一行的），位置里的下标指向它。
     names = []
-    positions = []
     name_index = {}
-    for key in sorted(by_position):
-        _, name, eco, uci = by_position[key]
+    for name in sorted(best):
+        eco = best[name][2]
         family, variations = split_name(name)
         fid = family_id[family]
         name_zh, family_zh, variation_zh = build_zh_name(table, family, variations)
-        idx = name_index.get(name)
-        if idx is None:
-            idx = len(names)
-            name_index[name] = idx
-            names.append(
-                {
-                    "eco": eco,
-                    "en": name,
-                    "zh": name_zh,
-                    "fam": fid,
-                    "var": variation_zh,
-                }
-            )
-        positions.append([key, idx, " ".join(uci)])
+        name_index[name] = len(names)
+        names.append(
+            {
+                "eco": eco,
+                "en": name,
+                "zh": name_zh,
+                "fam": fid,
+                "var": variation_zh,
+            }
+        )
+
+    positions = []
+    for key in sorted(by_position):
+        _, name, _, uci = by_position[key]
+        positions.append([key, name_index[name], " ".join(uci)])
 
     # 校验：每个 PGN 都能走完（play_line 内部已抛异常），局面键唯一。
     assert len(positions) == len({p[0] for p in positions}), "局面键不唯一"
@@ -241,8 +248,11 @@ def main():
         if name not in best:
             sys.exit(f"思路卡名字不在 Lichess 数据里：{name}")
         _, pgn, eco, _, key = best[name]
-        if key not in by_position:
-            sys.exit(f"思路卡局面被别的名字占了：{name}")
+        winner = by_position.get(key)
+        if winner is None:
+            sys.exit(f"思路卡局面不在资源里：{name}")
+        if winner[1] != name:
+            sys.exit(f"思路卡局面被别的名字占了：{name} -> {winner[1]}")
         board = chess.Board()
         for token in san_tokens(pgn):
             board.push(board.parse_san(token.replace("!", "").replace("?", "")))
