@@ -47,6 +47,10 @@ internal data class SpriteSpec(
     val anchorYInSquare: Float,
     /** 棋盘面竖向压扁比例（= sin 仰角）；旧素材没有这个字段时是 1（俯视棋盘）。 */
     val rowScale: Float = 1f,
+    /** 渲染棋子的相机仰角；没有时由 rowScale 反推。 */
+    val elevationDeg: Float = 0f,
+    /** 相机到棋盘中心的距离（格）；0 = 正交。 */
+    val distanceSquares: Float = 0f,
 )
 
 @Serializable
@@ -70,6 +74,12 @@ internal class SkinMetrics(
     val visibleHeadroomSquares: Float,
 ) {
     val rowScale: Float get() = spec.sprite.rowScale
+
+    val elevationDeg: Float
+        get() = spec.sprite.elevationDeg.takeIf { it > 0f }
+            ?: Math.toDegrees(kotlin.math.asin(spec.sprite.rowScale.coerceIn(0f, 1f).toDouble())).toFloat()
+
+    val distanceSquares: Float get() = spec.sprite.distanceSquares
 }
 
 internal object SkinMetricsCache {
@@ -101,7 +111,7 @@ internal suspend fun loadSkinMetrics(context: Context, skin: BoardSkin): SkinMet
             if (key.length != 2) continue
             val thumb = decodeScaled(
                 context,
-                "art/${skin.assetDir}/${piece.file}",
+                assetPath(skin, piece.file),
                 sprite.width,
                 sprite.height,
                 thumbW,
@@ -149,14 +159,14 @@ data class BoardColors(
     companion object {
         /** 素材还没解析出来时的占位色，数值和两套 skin.json 一致。 */
         fun fallback(skin: BoardSkin): BoardColors = when (skin) {
-            BoardSkin.WOOD -> BoardColors(
+            BoardSkin.WOOD, BoardSkin.WOOD_FLAT -> BoardColors(
                 background = Color(0xFFF4EFE6), frame = Color(0xFF6B4F35), frameEdge = Color(0xFF3E2C1D),
                 coordOnLight = Color(0xFF7A6248), coordOnDark = Color(0xFFEFE3CE), tray = Color(0xFF5A4430),
                 lastMove = Color(0x66F5C24A), selected = Color(0x5A79B8E0), check = Color(0x66E04A3C),
                 legalDot = Color(0x8C1E1A16), threat = Color(0x66D6402F), chance = Color(0x5AC99A2E),
                 hint = Color(0x5A2FA98C), neutral = Color(0x556B5E50),
             )
-            BoardSkin.DARK -> BoardColors(
+            BoardSkin.DARK, BoardSkin.DARK_FLAT -> BoardColors(
                 background = Color(0xFF141518), frame = Color(0xFF2A2D33), frameEdge = Color(0xFF0B0C0E),
                 coordOnLight = Color(0xFF2A2A2A), coordOnDark = Color(0xFFC8CBD2), tray = Color(0xFF1E2126),
                 lastMove = Color(0x66F5C24A), selected = Color(0x5A6EA8FF), check = Color(0x66FF5A55),
@@ -196,6 +206,10 @@ class BoardArt(
     /** 找不到某个棋子时退回兵图，保证界面不空。 */
     fun sprite(piece: Char): PieceSprite? = sprites[piece] ?: sprites[if (piece.isUpperCase()) 'P' else 'p']
 }
+
+/** skin.json 里的文件路径：以 / 开头的相对 assets/art/（平面皮肤借用立体皮肤的棋盘图），否则相对皮肤目录。 */
+internal fun assetPath(skin: BoardSkin, file: String): String =
+    if (file.startsWith("/")) "art$file" else "art/${skin.assetDir}/$file"
 
 private val skinJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -246,16 +260,14 @@ internal suspend fun loadBoardArt(context: Context, skin: BoardSkin, cellPx: Int
     withContext(Dispatchers.IO) {
         BoardArtCache.peek(skin, cellPx)?.let { return@withContext it }
         val spec = SkinSpecCache.get(context, skin)
-        val dir = "art/${skin.assetDir}"
         val spriteW = (spec.sprite.widthSquares * cellPx).roundToInt().coerceAtLeast(8)
         val spriteH = (spriteW * spec.sprite.height.toFloat() / spec.sprite.width).roundToInt().coerceAtLeast(8)
 
         val boardPx = (cellPx * 8).coerceAtLeast(8)
-        // 俯视的棋盘图直接竖向压扁成 45° 正交下的样子（正交投影下就是一个仿射压缩）。
-        val boardH = (boardPx * spec.sprite.rowScale).roundToInt().coerceAtLeast(8)
+        // 俯视的棋盘图按正方形解码，绘制时套平面→屏幕的投影矩阵。
         val board = decodeScaled(
-            context, "$dir/${spec.board.file}",
-            spec.board.size.coerceAtLeast(1), spec.board.size.coerceAtLeast(1), boardPx, boardH,
+            context, assetPath(skin, spec.board.file),
+            spec.board.size.coerceAtLeast(1), spec.board.size.coerceAtLeast(1), boardPx, boardPx,
         ).asImageBitmap()
 
         val scaleX = spriteW.toFloat() / spec.sprite.width
@@ -266,7 +278,7 @@ internal suspend fun loadBoardArt(context: Context, skin: BoardSkin, cellPx: Int
             if (key.length != 2) continue
             val pieceChar = if (key[0] == 'w') key[1].uppercaseChar() else key[1].lowercaseChar()
             val bitmap = decodeScaled(
-                context, "$dir/${piece.file}",
+                context, assetPath(skin, piece.file),
                 spec.sprite.width, spec.sprite.height, spriteW, spriteH,
             )
             // 棋盘素材已经在内存里，顺带把托盘要用的 alpha 包围盒算好（缩略尺寸，很快）。
@@ -285,7 +297,7 @@ internal suspend fun loadBoardArt(context: Context, skin: BoardSkin, cellPx: Int
             val shadowPath = piece.shadow
             val shadow = if (shadowPath == null) null else shadows.getOrPut(shadowPath) {
                 decodeScaled(
-                    context, "$dir/$shadowPath",
+                    context, assetPath(skin, shadowPath),
                     spec.sprite.width, spec.sprite.height, spriteW, spriteH,
                 ).asImageBitmap()
             }
@@ -479,7 +491,7 @@ internal suspend fun loadPieceIcon(
         val thumbW = (spec.sprite.width / 4).coerceAtLeast(1)
         val thumbH = (spec.sprite.height / 4).coerceAtLeast(1)
         val thumb = decodeScaled(
-            context, "art/${skin.assetDir}/${pieceSpec.file}",
+            context, assetPath(skin, pieceSpec.file),
             spec.sprite.width, spec.sprite.height, thumbW, thumbH,
         )
         val fromThumb = PieceAlphaBoundsCache.toSource(
@@ -495,7 +507,7 @@ internal suspend fun loadPieceIcon(
     }
 
     val full = decodeScaled(
-        context, "art/${skin.assetDir}/${pieceSpec.file}",
+        context, assetPath(skin, pieceSpec.file),
         spec.sprite.width, spec.sprite.height, spec.sprite.width, spec.sprite.height,
     )
     val left = bounds.left.coerceIn(0, full.width - 1)

@@ -10,7 +10,7 @@ import kotlinx.coroutines.runBlocking
  */
 internal object TestBoardMetrics {
 
-    private val metricsCache = HashMap<BoardSkin, Pair<Float, Float>>()
+    private val metricsCache = HashMap<BoardSkin, Triple<Float, Float, Float>>()
 
     fun geometry(
         componentPx: Int,
@@ -28,21 +28,22 @@ internal object TestBoardMetrics {
             flipped = flipped,
             headroomSquares = metrics(skin).first,
             frameLeftSquares = frameSide,
-            frameBottomSquares = frameSide,
+            frameBottomSquares = if (showCoordinates) BoardGeometry.FRAME_BOTTOM else BoardGeometry.FRAME_NO_COORDS,
             frameTopSquares = BoardGeometry.FRAME_TOP,
             frameRightSquares = BoardGeometry.FRAME_RIGHT,
-            rowScale = metrics(skin).second,
+            elevationDeg = metrics(skin).second,
+            distanceSquares = metrics(skin).third,
         )
     }
 
-    /** (可见头顶高度, 行压扁比例)，都和组件用同一个 [loadSkinMetrics]。 */
-    private fun metrics(skin: BoardSkin): Pair<Float, Float> = metricsCache.getOrPut(skin) {
+    /** (可见头顶高度, 仰角, 相机距离)，都和组件用同一个 [loadSkinMetrics]。 */
+    private fun metrics(skin: BoardSkin): Triple<Float, Float, Float> = metricsCache.getOrPut(skin) {
         try {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val m = runBlocking { loadSkinMetrics(context, skin) }
-            m.visibleHeadroomSquares to m.rowScale
+            Triple(m.visibleHeadroomSquares, m.elevationDeg, m.distanceSquares)
         } catch (t: Throwable) {
-            BoardGeometry.DEFAULT_HEADROOM_SQUARES to BoardGeometry.DEFAULT_ROW_SCALE
+            Triple(BoardGeometry.DEFAULT_HEADROOM_SQUARES, BoardGeometry.DEFAULT_ELEVATION_DEG, BoardGeometry.DEFAULT_DISTANCE_SQUARES)
         }
     }
 }

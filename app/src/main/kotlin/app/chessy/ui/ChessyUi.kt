@@ -36,6 +36,7 @@ import app.chessy.ui.home.HomeViewModel
 import app.chessy.ui.newgame.NewGameScreen
 import app.chessy.ui.newgame.NewGameViewModel
 import app.chessy.ui.settings.AppSettings
+import app.chessy.ui.settings.BoardStyle
 import app.chessy.ui.settings.SettingsRepository
 import app.chessy.ui.settings.SettingsScreen
 import app.chessy.ui.settings.SettingsViewModel
@@ -71,7 +72,13 @@ fun ChessyUi(
         SkinMode.WOOD -> false
         SkinMode.DARK -> true
     }
-    val boardSkin = if (dark) BoardSkin.DARK else BoardSkin.WOOD
+    val flat = appSettings.boardStyle == BoardStyle.FLAT
+    val boardSkin = when {
+        dark && flat -> BoardSkin.DARK_FLAT
+        dark -> BoardSkin.DARK
+        flat -> BoardSkin.WOOD_FLAT
+        else -> BoardSkin.WOOD
+    }
     val context = LocalContext.current
     val sounds = remember { GameSounds(context.applicationContext) }
     val coachController = remember(coach) { coach ?: AppGraph.coachController(context) }

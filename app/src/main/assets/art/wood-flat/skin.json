@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "skin": "wood-flat",
+  "board": {
+    "file": "/wood/board.webp",
+    "size": 2048
+  },
+  "sprite": {
+    "width": 256,
+    "height": 256,
+    "widthSquares": 1.0,
+    "anchorYInSquare": 0.5,
+    "rowScale": 1.0,
+    "elevationDeg": 90.0,
+    "distanceSquares": 0
+  },
+  "pieces": {
+    "wK": {
+      "file": "/flat/pieces/wK.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "wQ": {
+      "file": "/flat/pieces/wQ.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "wR": {
+      "file": "/flat/pieces/wR.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "wB": {
+      "file": "/flat/pieces/wB.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "wN": {
+      "file": "/flat/pieces/wN.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "wP": {
+      "file": "/flat/pieces/wP.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "bK": {
+      "file": "/flat/pieces/bK.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "bQ": {
+      "file": "/flat/pieces/bQ.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "bR": {
+      "file": "/flat/pieces/bR.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "bB": {
+      "file": "/flat/pieces/bB.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "bN": {
+      "file": "/flat/pieces/bN.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    },
+    "bP": {
+      "file": "/flat/pieces/bP.webp",
+      "anchorX": 128.0,
+      "anchorY": 128.0,
+      "heightSquares": 0.9
+    }
+  },
+  "colors": {
+    "background": "#F4EFE6",
+    "frame": "#6B4F35",
+    "frameEdge": "#3E2C1D",
+    "coordOnLight": "#7A6248",
+    "coordOnDark": "#EFE3CE",
+    "coordOnFrame": "#F4EAD6",
+    "frameBand": "#5B4129",
+    "tray": "#5A4430",
+    "lastMove": "#66F5C24A",
+    "selected": "#5A79B8E0",
+    "check": "#66E04A3C",
+    "legalDot": "#8C1E1A16",
+    "threat": "#66D6402F",
+    "chance": "#5AC99A2E",
+    "hint": "#5A2FA98C",
+    "neutral": "#556B5E50"
+  }
+}

@@ -183,17 +183,20 @@ fun ChessBoard(
         } else {
             BoardGeometry.FRAME_NO_COORDS
         }
-        val rowScale = metricsState.value?.rowScale ?: BoardGeometry.DEFAULT_ROW_SCALE
-        val geometry = remember(widthPx, boundedHeightPx, flipped, headroom, frameSide, rowScale, verticalBias) {
+        val elevation = metricsState.value?.elevationDeg ?: BoardGeometry.DEFAULT_ELEVATION_DEG
+        val distance = metricsState.value?.distanceSquares ?: BoardGeometry.DEFAULT_DISTANCE_SQUARES
+        val frameBottom = if (showCoordinates) BoardGeometry.FRAME_BOTTOM else BoardGeometry.FRAME_NO_COORDS
+        val geometry = remember(widthPx, boundedHeightPx, flipped, headroom, frameSide, elevation, distance, verticalBias) {
             fun build(heightPx: Int) = BoardGeometry(
                 componentPx = widthPx,
                 flipped = flipped,
                 headroomSquares = headroom,
                 frameLeftSquares = frameSide,
-                frameBottomSquares = frameSide,
+                frameBottomSquares = frameBottom,
                 frameTopSquares = BoardGeometry.FRAME_TOP,
                 frameRightSquares = BoardGeometry.FRAME_RIGHT,
-                rowScale = rowScale,
+                elevationDeg = elevation,
+                distanceSquares = distance,
                 maxHeightPx = heightPx,
                 verticalBias = verticalBias,
             )
@@ -477,12 +480,12 @@ private fun PromotionOverlay(
     val cell = geometry.cellPx
     val column = geometry.screenColumn(state.to)
     val row = geometry.screenRow(state.to)
-    val x = geometry.boardLeft + column * cell
+    val x = geometry.project(column.toFloat(), row + 0.5f).x
     // 选择器每项一格宽一格高（不压扁）；在上半盘从目标格往下排，下半盘从目标格底往上排。
     val y = if (row <= 3) {
-        geometry.boardTop + row * geometry.rowPx
+        geometry.project(column.toFloat(), row.toFloat()).y
     } else {
-        geometry.boardTop + (row + 1) * geometry.rowPx - 4 * cell
+        geometry.project(column.toFloat(), row + 1f).y - 4 * cell
     }
     val cellDp = with(density) { cell.toDp() }
     val shape = RoundedCornerShape(6.dp)

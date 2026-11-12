@@ -47,7 +47,7 @@ MARGIN = dict(left=0.20, right=0.26, top=0.10, bottom=0.34)
 # 渲染出来的投影会一直拖到画布右下角，直接导出去会被裁成硬边；这里用
 # 以底座锚点为中心的椭圆径向遮罩把它改造成柔和的接触阴影。
 SHADOW_RX = 0.50             # 椭圆横向半径（格），会被画布剩余空间自动收窄
-SHADOW_RY = 0.36             # 椭圆纵向半径（格）：45° 下圆形接触阴影看上去是 0.5 × sin45
+SHADOW_RY = 0.41             # 椭圆纵向半径（格）：55° 下圆形接触阴影看上去是 0.5 × sin55
 SHADOW_OX = 0.06             # 椭圆中心往右下偏一点（格）：投影比接触阴影略长
 SHADOW_OY = 0.04
 SHADOW_FALLOFF = 0.27        # 从最浓到 0 的过渡宽度（格），任务要求 ≥ 0.25
@@ -241,6 +241,9 @@ def main():
                 "widthSquares": round(width_squares, 4),
                 "anchorYInSquare": ANCHOR_Y_IN_SQUARE,
                 "rowScale": round(row_scale, 4),
+                # App 的整盘投影用这两个数：仰角 + 相机距离（0 = 正交）
+                "elevationDeg": meta["camera"]["elevationDeg"],
+                "distanceSquares": 0,
             },
             "pieces": entry,
             "colors": COLORS[skin],

@@ -21,7 +21,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -104,6 +106,7 @@ class BoardRenderStyle(cellPx: Int, widthPx: Int, heightPx: Int) {
     // 箭头图层在平面坐标里（竖向没压扁），高度按压扁前放大，留足余量。
     val layerBounds = Rect(0f, -heightPx.toFloat(), widthPx.toFloat(), heightPx * 2f)
     val arrowPaint = Paint()
+    val planeMatrix = android.graphics.Matrix()
 }
 
 /** 外框上的坐标文字：按格子大小测量一次，draw 里只 drawText（不再 measure）。 */
@@ -217,23 +220,25 @@ fun DrawScope.drawBoardScene(
 ) {
     if (BoardRenderStats.enabled) BoardRenderStats.draws++
 
-    // 外框之外保持透明：页面底色透出来，不再画 skin.background 的方框。
-    drawBoardFrame(geometry, colors)
-    if (art != null) {
-        drawBoardImage(art, geometry)
-    } else {
-        drawPlaceholderBoard(geometry, colors)
-    }
-    // 外框带和棋盘之间的收边，画在棋盘图上面才看得见。
-    drawRect(
-        color = colors.frameEdge.copy(alpha = 0.55f),
-        topLeft = Offset(geometry.boardLeft, geometry.boardTop),
-        size = Size(geometry.boardSizePx.toFloat(), geometry.boardHeightPx),
-        style = Stroke(width = 1f),
-    )
+    // 外框之外保持透明：页面底色透出来。先画木板正面厚度（屏幕坐标），再进棋盘面图层。
+    drawBoardEdge(geometry, colors)
 
-    // 棋盘面图层：平面坐标画，竖向压扁到 45° 正交。
-    withTransform({ scale(1f, geometry.rowScale, pivot = geometry.planePivot) }) {
+    // 棋盘面图层：外框、棋盘图、染色、落点、箭头都按平面坐标画，整体投影到屏幕
+    // （正交 = 竖向压扁，透视 = 梯形）。
+    inPlane(geometry, style) {
+        drawBoardFrame(geometry, colors)
+        if (art != null) {
+            drawBoardImage(art, geometry)
+        } else {
+            drawPlaceholderBoard(geometry, colors)
+        }
+        // 外框带和棋盘之间的收边，画在棋盘图上面才看得见。
+        drawRect(
+            color = colors.frameEdge.copy(alpha = 0.55f),
+            topLeft = Offset.Zero,
+            size = Size(geometry.cell * 8f, geometry.cell * 8f),
+            style = Stroke(width = 1f),
+        )
         drawSquareTints(geometry, colors, selected, lastMove, overlay.marks, overlay.arrows, pulse)
         if (checkSquare != null && checkBrush != null) {
             val cell = geometry.cellPx.toFloat()
@@ -252,7 +257,8 @@ fun DrawScope.drawBoardScene(
         if (drag != null && drag.moved) {
             drawDragTarget(geometry, colors, drag, legalMoves, style)
         }
-        drawArrows(arrows, style)
+        // 立体：箭头画在棋盘面上、从棋子下面过；平面（俯视 2D 棋子）和 chess.com 一样画在棋子上面。
+        if (!geometry.flat) drawArrows(arrows, style)
     }
 
     drawGhosts(art, geometry, overlay.ghosts)
@@ -273,6 +279,9 @@ fun DrawScope.drawBoardScene(
     } else if (drag != null) {
         drawDragPiece(art, geometry, drag, basePosition.pieceAt(drag.from), dragReturn)
     }
+    if (geometry.flat && arrows.isNotEmpty()) {
+        inPlane(geometry, style) { drawArrows(arrows, style) }
+    }
 
     if (showCoordinates && coords != null) {
         drawCoordinates(geometry, colors, coords)
@@ -282,28 +291,50 @@ fun DrawScope.drawBoardScene(
     }
 }
 
+/** 在平面坐标里画：套上 [BoardGeometry.planeMatrix]。 */
+private inline fun DrawScope.inPlane(geometry: BoardGeometry, style: BoardRenderStyle, block: DrawScope.() -> Unit) {
+    drawIntoCanvas { canvas ->
+        canvas.save()
+        style.planeMatrix.setValues(geometry.planeMatrix)
+        canvas.nativeCanvas.concat(style.planeMatrix)
+        block()
+        canvas.restore()
+    }
+}
+
+/** 木板正面厚度：外框前沿往下的一条，上亮下暗（屏幕坐标，透视时也是梯形）。 */
+private fun DrawScope.drawBoardEdge(geometry: BoardGeometry, colors: BoardColors) {
+    val v = 8f + geometry.frameBottomSquares
+    val u0 = -geometry.frameLeftSquares
+    val u1 = 8f + geometry.frameRightSquares
+    val h = -BoardGeometry.EDGE_SQUARES
+    if (geometry.rowScale > 0.999f) return
+    val a = geometry.project(u0, v)
+    val b = geometry.project(u1, v)
+    val c = geometry.project(u1, v, h)
+    val d = geometry.project(u0, v, h)
+    val path = Path().apply {
+        moveTo(a.x, a.y - 2f); lineTo(b.x, b.y - 2f); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
+    }
+    drawPath(
+        path,
+        Brush.verticalGradient(
+            0f to lerpColor(colors.frameBand, colors.frameEdge, 0.45f),
+            1f to colors.frameEdge,
+            startY = min(a.y, b.y),
+            endY = max(c.y, d.y),
+        ),
+    )
+}
+
 private fun DrawScope.drawBoardFrame(geometry: BoardGeometry, colors: BoardColors) {
     // 不对称外框：左/下是放坐标的宽带，上/右是细边；只填这一圈，外面不画任何底色。
-    val left = geometry.frameOuterLeft
-    val top = geometry.frameOuterTop
-    val right = geometry.frameOuterRight
-    val bottom = geometry.frameOuterBottom
-    if (right <= left || bottom <= top) return
-    val corner = CornerRadius((geometry.frameTopPx * 0.7f).coerceAtLeast(1f))
-    // 正面厚度：外框下沿再往下露一条更深的木板侧面，上亮下暗。
-    if (geometry.edgePx >= 1f) {
-        drawRoundRect(
-            brush = Brush.verticalGradient(
-                0f to lerpColor(colors.frameBand, colors.frameEdge, 0.45f),
-                1f to colors.frameEdge,
-                startY = bottom - corner.y,
-                endY = geometry.edgeBottom,
-            ),
-            topLeft = Offset(left, bottom - corner.y),
-            size = Size(right - left, geometry.edgeBottom - bottom + corner.y),
-            cornerRadius = corner,
-        )
-    }
+    val cell = geometry.cell
+    val left = -geometry.frameLeftSquares * cell
+    val top = -geometry.frameTopSquares * cell
+    val right = (8f + geometry.frameRightSquares) * cell
+    val bottom = (8f + geometry.frameBottomSquares) * cell
+    val corner = CornerRadius((geometry.frameTopSquares * cell * 0.7f).coerceAtLeast(1f))
     drawRoundRect(
         color = colors.frameBand,
         topLeft = Offset(left, top),
@@ -320,10 +351,11 @@ private fun DrawScope.drawBoardFrame(geometry: BoardGeometry, colors: BoardColor
 }
 
 private fun DrawScope.drawBoardImage(art: BoardArt, geometry: BoardGeometry) {
-    val dst = IntOffset(geometry.boardLeft.roundToInt(), geometry.boardTop.roundToInt())
-    val dstSize = IntSize(geometry.boardSizePx, geometry.boardHeightPx.roundToInt())
+    val dst = IntOffset.Zero
+    val side = (geometry.cell * 8f).roundToInt()
+    val dstSize = IntSize(side, side)
     if (geometry.flipped) {
-        rotate(180f, pivot = Offset(geometry.boardLeft + geometry.boardSizePx / 2f, geometry.boardTop + geometry.boardHeightPx / 2f)) {
+        rotate(180f, pivot = Offset(side / 2f, side / 2f)) {
             drawImage(art.board, dstOffset = dst, dstSize = dstSize, filterQuality = FilterQuality.Medium)
         }
     } else {
@@ -343,8 +375,8 @@ private fun DrawScope.drawPlaceholderBoard(geometry: BoardGeometry, colors: Boar
             val squareDark = (file + rank) % 2 == 0
             drawRect(
                 color = if (squareDark) dark else light,
-                topLeft = Offset(geometry.boardLeft + col * cell, geometry.boardTop + row * geometry.rowPx),
-                size = Size(cell, geometry.rowPx),
+                topLeft = Offset(col * cell, row * cell),
+                size = Size(cell, cell),
             )
         }
     }
@@ -421,9 +453,9 @@ private fun DrawScope.drawAllPieces(
             drawSpriteShadowOnly(
                 art = art,
                 sprite = sprite,
-                anchorX = geometry.boardLeft + (col + 0.5f) * cell,
-                anchorY = geometry.boardTop + (row + art.anchorYInSquare) * geometry.rowPx,
-                scale = 1f,
+                anchorX = geometry.project(col + 0.5f, row + 0.5f).x,
+                anchorY = geometry.project(col + 0.5f, row + 0.5f).y,
+                scale = geometry.scaleAt(row + 0.5f),
                 alpha = alpha,
             )
         }
@@ -440,9 +472,9 @@ private fun DrawScope.drawAllPieces(
             val sprite = art.sprite(piece) ?: continue
             drawSpritePiece(
                 sprite = sprite,
-                anchorX = geometry.boardLeft + (col + 0.5f) * cell,
-                anchorY = geometry.boardTop + (row + art.anchorYInSquare) * geometry.rowPx,
-                scale = 1f,
+                anchorX = geometry.project(col + 0.5f, row + 0.5f).x,
+                anchorY = geometry.project(col + 0.5f, row + 0.5f).y,
+                scale = geometry.scaleAt(row + 0.5f),
                 alpha = alpha,
             )
         }
@@ -545,9 +577,9 @@ private fun DrawScope.drawGhosts(art: BoardArt?, geometry: BoardGeometry, ghosts
         drawPieceAtAnchor(
             art = art,
             piece = ghost.piece,
-            anchorX = topLeft.x + cell / 2f,
-            anchorY = topLeft.y + art.anchorYInSquare * geometry.rowPx,
-            scale = 1f,
+            anchorX = geometry.squareCenter(ghost.square).x,
+            anchorY = geometry.squareCenter(ghost.square).y,
+            scale = geometry.scaleAt(ghost.square),
             alpha = 0.45f,
             shadowAlpha = 0.20f,
         )
@@ -560,7 +592,7 @@ private fun DrawScope.drawMoveAnimation(art: BoardArt?, geometry: BoardGeometry,
     val p = anim.slide.value.coerceIn(0f, 1f)
     val settle = anim.settle.value.coerceIn(0f, 1f)
     val cell = geometry.cellPx.toFloat()
-    val anchorOffset = (art.anchorYInSquare - 0.5f) * geometry.rowPx
+    val anchorOffset = 0f
 
     // 被吃的子淡出并轻微缩小（吃过路兵时在旁边的格子）。
     val captured = move.captured
@@ -572,7 +604,7 @@ private fun DrawScope.drawMoveAnimation(art: BoardArt?, geometry: BoardGeometry,
             piece = captured,
             anchorX = center.x,
             anchorY = center.y + anchorOffset,
-            scale = 1f - 0.12f * p,
+            scale = geometry.scaleAt(capturedSquare) * (1f - 0.12f * p),
             alpha = 1f - p,
             shadowAlpha = 0f,
         )
@@ -587,7 +619,8 @@ private fun DrawScope.drawMoveAnimation(art: BoardArt?, geometry: BoardGeometry,
     } else {
         move.piece
     }
-    val scale = if (finished) 1.06f - 0.06f * settle else 1f
+    val depth = geometry.scaleAt(move.from) + (geometry.scaleAt(move.to) - geometry.scaleAt(move.from)) * p
+    val scale = depth * (if (finished) 1.06f - 0.06f * settle else 1f)
     drawPieceAtAnchor(
         art = art,
         piece = piece,
@@ -608,7 +641,7 @@ private fun DrawScope.drawMoveAnimation(art: BoardArt?, geometry: BoardGeometry,
             piece = if (move.piece.isUpperCase()) 'R' else 'r',
             anchorX = rc.x,
             anchorY = rc.y + anchorOffset,
-            scale = 1f,
+            scale = geometry.scaleAt(rookTo),
             alpha = 1f,
             shadowAlpha = 1f,
         )
@@ -638,19 +671,20 @@ private fun DrawScope.drawDragPiece(
     }
     // 拿起：阴影留在原格、变大变淡；棋子跟手、放大 1.08、上浮约 0.12 格。
     val topLeft = geometry.squareTopLeft(drag.from)
-    val homeAnchorY = topLeft.y + art.anchorYInSquare * geometry.rowPx
+    val homeAnchorY = home.y
+    val depth = geometry.scaleAt(drag.from)
     val sprite = art.sprite(piece)
     if (sprite != null) {
-        val shadowLeft = home.x - sprite.anchorX * 1.18f
-        val shadowTop = homeAnchorY - sprite.anchorY * 1.18f
+        val shadowLeft = home.x - sprite.anchorX * 1.18f * depth
+        val shadowTop = homeAnchorY - sprite.anchorY * 1.18f * depth
         val shadow = sprite.shadow
         if (shadow != null) {
             drawImage(
                 shadow,
                 dstOffset = IntOffset(shadowLeft.roundToInt(), shadowTop.roundToInt()),
                 dstSize = IntSize(
-                    (art.spriteWidthPx * 1.18f).roundToInt().coerceAtLeast(1),
-                    (art.spriteHeightPx * 1.18f).roundToInt().coerceAtLeast(1),
+                    (art.spriteWidthPx * 1.18f * depth).roundToInt().coerceAtLeast(1),
+                    (art.spriteHeightPx * 1.18f * depth).roundToInt().coerceAtLeast(1),
                 ),
                 alpha = 0.55f,
                 filterQuality = FilterQuality.Low,
@@ -662,7 +696,7 @@ private fun DrawScope.drawDragPiece(
         piece = piece,
         anchorX = position.x,
         anchorY = position.y + cell * 0.06f,
-        scale = 1.08f - 0.08f * returnProgress,
+        scale = depth * (1.08f - 0.08f * returnProgress),
         alpha = 1f,
         shadowAlpha = 0f,
     )
@@ -759,32 +793,33 @@ private fun DrawScope.drawArrows(arrows: List<ArrowVisual>, style: BoardRenderSt
 
 /** 坐标：写在棋盘外框带上。左边每行中间 1～8，下边每列中间 a～h；翻转时跟着翻。 */
 private fun DrawScope.drawCoordinates(geometry: BoardGeometry, colors: BoardColors, coords: CoordLayouts) {
-    val cell = geometry.cellPx.toFloat()
-    val leftCenter = geometry.leftBandCenterX
-    val bottomCenter = geometry.bottomBandCenterY
+    val leftU = -geometry.frameLeftSquares / 2f
+    val bottomV = 8f + geometry.frameBottomSquares / 2f
     for (row in 0..7) {
         val rank = if (geometry.flipped) row + 1 else 8 - row
         val layout = coords.numbers[rank - 1]
-        drawText(
-            textLayoutResult = layout,
-            color = colors.coordOnFrame,
-            topLeft = Offset(
-                leftCenter - layout.size.width / 2f,
-                geometry.boardTop + (row + 0.5f) * geometry.rowPx - layout.size.height / 2f,
-            ),
-        )
+        val c = geometry.project(leftU, row + 0.5f)
+        val k = geometry.scaleAt(row + 0.5f)
+        scale(k, pivot = c) {
+            drawText(
+                textLayoutResult = layout,
+                color = colors.coordOnFrame,
+                topLeft = Offset(c.x - layout.size.width / 2f, c.y - layout.size.height / 2f),
+            )
+        }
     }
+    val k = geometry.scaleAt(bottomV)
     for (col in 0..7) {
         val file = if (geometry.flipped) 7 - col else col
         val layout = coords.letters[file]
-        drawText(
-            textLayoutResult = layout,
-            color = colors.coordOnFrame,
-            topLeft = Offset(
-                geometry.boardLeft + (col + 0.5f) * cell - layout.size.width / 2f,
-                bottomCenter - layout.size.height / 2f,
-            ),
-        )
+        val c = geometry.project(col + 0.5f, bottomV)
+        scale(k, pivot = c) {
+            drawText(
+                textLayoutResult = layout,
+                color = colors.coordOnFrame,
+                topLeft = Offset(c.x - layout.size.width / 2f, c.y - layout.size.height / 2f),
+            )
+        }
     }
 }
 

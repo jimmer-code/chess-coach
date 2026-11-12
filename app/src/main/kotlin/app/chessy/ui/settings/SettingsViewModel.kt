@@ -15,6 +15,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setSound(on: Boolean) = viewModelScope.launch { repository.setSound(on) }
     fun setHaptics(on: Boolean) = viewModelScope.launch { repository.setHaptics(on) }
     fun setSkin(mode: SkinMode) = viewModelScope.launch { repository.setSkin(mode) }
+    fun setBoardStyle(style: BoardStyle) = viewModelScope.launch { repository.setBoardStyle(style) }
     fun setShowCoordinates(on: Boolean) = viewModelScope.launch { repository.setShowCoordinates(on) }
     fun setShowEvalNumbers(on: Boolean) = viewModelScope.launch { repository.setShowEvalNumbers(on) }
     fun setAllowOnlineExplain(on: Boolean) = viewModelScope.launch { repository.setAllowOnlineExplain(on) }

@@ -117,6 +117,29 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                     )
                 }
                 HairlineDivider(Modifier.padding(horizontal = 16.dp))
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("board_style")) {
+                    Text("棋盘样式", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    SegmentedChoice(
+                        options = listOf(
+                            BoardStyle.THREE_D to "立体",
+                            BoardStyle.FLAT to "平面",
+                        ),
+                        selected = settings.boardStyle,
+                        onSelect = viewModel::setBoardStyle,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        when (settings.boardStyle) {
+                            BoardStyle.THREE_D -> "3D 渲染的木质棋子，斜着看棋盘，像真棋摆在桌上。"
+                            BoardStyle.FLAT -> "俯视的平面棋盘和 2D 棋子，看得最清楚。"
+                        },
+                        color = p.textTertiary,
+                        fontSize = 11.sp,
+                    )
+                }
+                HairlineDivider(Modifier.padding(horizontal = 16.dp))
                 SettingRow("显示坐标", subtitle = "棋盘边缘标出 a～h、1～8") {
                     Toggle(settings.showCoordinates, viewModel::setShowCoordinates)
                 }

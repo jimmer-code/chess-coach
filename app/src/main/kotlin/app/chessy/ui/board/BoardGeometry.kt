@@ -1,37 +1,32 @@
 package app.chessy.ui.board
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
-import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
+import kotlin.math.sin
 
 /**
  * 棋盘组件内的像素几何（纯计算，JVM 可测）。
  *
- * 0.4.0 起整盘是 **45° 正交**视角：棋盘平面竖向压扁 [rowScale]（= sin 45° ≈ 0.707，
- * 来自 skin.json），一格在屏幕上宽 [cellPx]、高 [rowPx]。棋子贴图用同一台正交相机渲染，
- * 底座中心落在压扁后的格子中心，所以棋盘、棋子、箭头、高亮是同一个投影。
- * 所有"画在棋盘面上"的东西（染色、落点、箭头）按**平面坐标**（方格，[planeTopLeft]）画，
- * 外面套一层 `scale(1, rowScale, pivot = (0, boardTop))`，圆点自然变成透视椭圆。
+ * 棋盘、外框、棋子都放在同一台"相机"下：仰角 [elevationDeg]，到棋盘中心的距离
+ * [distanceSquares] 格（0 = 正交，没有近大远小）。参数来自 skin.json，和渲染棋子的
+ * 相机一致。
  *
- * 组件宽 [componentPx]、高 [maxHeightPx]（高度不受限时由调用方取 [contentHeightPx]）。外框是不对称的：
- * - 左、下：放坐标的宽带（显示坐标 0.32 格，隐藏坐标 0.12 格）；
- * - 上、右：一条细边（0.10 格）；上下两条带跟棋盘面一起压扁（压一半，坐标字放得下）；
- * - 下面再露一条棋盘的正面厚度（[edgePx]），立体感从这里来。
+ * 坐标系：
+ * - **平面坐标**：棋盘面上的方格坐标，单位是像素（一格 [cellPx]），原点在棋盘左上角
+ *   （屏幕上最远那一行的左边），不压扁。染色、落点、箭头、外框、棋盘图都按平面坐标画，
+ *   外面套 [planeMatrix]（正交时是竖向压缩，透视时是梯形的单应变换）。
+ * - **屏幕坐标**：组件里的像素。[squareCenter] 是格子中心（= 棋子底座中心）在屏幕上的位置，
+ *   [scaleAt] 是那一行相对棋盘中心的近大远小比例（正交时恒为 1），棋子贴图按它缩放。
  *
- * 先让"棋盘 + 左/右外框"占满组件宽度（左右外框离组件边最多 [MAX_SIDE_INSET_PX]），
- * 高度不够时允许后排棋子的头伸出组件上边界最多 [MAX_TOP_OVERFLOW_SQUARES] 格
- * （[topOverflowPx]），再不够才按高度缩。高度有富余时组件按 [verticalBias] 放
- * （1 = 贴底，0.5 = 居中）。
+ * 组件宽 [componentPx]、高 [maxHeightPx]。整块内容（外框、正面厚度、后排棋子头顶）
+ * 等比缩到放得下，横向居中，竖向按 [verticalBias] 放（1 = 贴底，0.5 = 居中）。
  *
- * [headroomSquares] 是**可见**棋子头顶高出棋盘上沿多少格（单位是格宽，由 [SkinMetrics]
- * 从素材 alpha 包围盒算），不是整张图的透明边。
- *
- * 组件只画外框、棋盘、棋子和坐标；外框之外保持透明，由页面自己的底色透出来。
+ * [headroomSquares] 是**正交下**可见棋子头顶高出格子上沿多少格（由 [SkinMetrics] 从素材
+ * alpha 包围盒算），透视时按最后一行的比例缩。
  */
 class BoardGeometry(
     val componentPx: Int,
@@ -41,104 +36,135 @@ class BoardGeometry(
     val frameBottomSquares: Float = FRAME_BOTTOM,
     val frameTopSquares: Float = FRAME_TOP,
     val frameRightSquares: Float = FRAME_RIGHT,
-    val rowScale: Float = 1f,
+    val elevationDeg: Float = 90f,
+    val distanceSquares: Float = 0f,
     val maxHeightPx: Int = componentPx,
     val verticalBias: Float = 1f,
 ) {
-    /** 上下外框带的压扁比例：按物理应该和棋盘一样压，但那样坐标字放不下，取一半。 */
-    private val bandScale = if (rowScale >= 1f) 1f else (1f + rowScale) / 2f
+    private val e = Math.toRadians(elevationDeg.toDouble())
+    private val sn = sin(e)
+    private val cs = cos(e).coerceAtLeast(0.0)
+    private val dist = if (distanceSquares > 0f) distanceSquares.toDouble() else ORTHO_DISTANCE
 
-    /** 棋盘正面厚度（格宽）：0.12 格厚的木板，45° 下露出 0.12 × cos45°。 */
-    private val edgeSquares = if (rowScale >= 1f) 0f else EDGE_SQUARES * sqrt(1f - rowScale * rowScale)
+    /** 屏幕上一行（棋盘中心处）的高度和格宽之比 = sin(仰角)。 */
+    val rowScale: Float = sn.toFloat()
 
-    private val belowBoardSquares = frameBottomSquares * bandScale + edgeSquares
+    /** 俯视（平面棋盘）。 */
+    val flat: Boolean get() = rowScale > 0.999f
 
-    /** 从可见头顶到组件底的总高（格宽）。 */
-    private val contentSquares = headroomSquares + 8f * rowScale + belowBoardSquares
+    /** 棋盘木板正面露出的厚度（格）；俯视时看不到。 */
+    private val edgeSquares = if (elevationDeg >= 89.9f) 0.0 else EDGE_SQUARES.toDouble()
 
-    private val widthDenominator = 8f + frameLeftSquares + frameRightSquares
-    private val heightDenominator = 8f * rowScale + belowBoardSquares +
-        (headroomSquares - MAX_TOP_OVERFLOW_SQUARES).coerceAtLeast(0f)
+    /** 后排棋子头顶到底座中心的屏幕高度（格宽，正交下）。 */
+    private val headAboveAnchor = headroomSquares + 0.5 * sn
 
-    private val widthCell = floor(componentPx / widthDenominator).toInt().coerceAtLeast(1)
-    private val heightCell = floor(maxHeightPx / heightDenominator).toInt().coerceAtLeast(1)
-    private val minSideCell = ceil(
-        (componentPx - 2f * MAX_SIDE_INSET_PX) / widthDenominator,
-    ).toInt().coerceAtLeast(1)
+    // ---- 单位投影：棋盘中心为原点，一格（棋盘中心处）= 1，y 向下 ----
 
-    /**
-     * 优先满足"左右外框离组件边 ≤ 16px"，允许头顶多伸出一点点（≤ 0.05 格）；
-     * 如果高棋子需要缩很多，就退回按高度算，宁可左右留白也不让头伸出太多。
-     */
-    val cellPx: Int = run {
-        val preferred = min(widthCell, max(heightCell, minSideCell)).coerceAtLeast(1)
-        val overflowSquares = (contentSquares * preferred - maxHeightPx) / preferred
-        if (overflowSquares <= MAX_TOP_OVERFLOW_SQUARES + 0.05f) {
-            preferred
-        } else {
-            min(widthCell, heightCell).coerceAtLeast(1)
-        }
+    private fun scaleUnit(u: Double, v: Double, h: Double): Double {
+        val y = 4.0 - v
+        return dist / (dist + y * cs - h * sn)
     }
 
-    val boardSizePx: Int = cellPx * 8
+    private fun unitX(u: Double, v: Double, h: Double): Double = (u - 4.0) * scaleUnit(u, v, h)
+
+    private fun unitY(u: Double, v: Double, h: Double): Double {
+        val y = 4.0 - v
+        return -(y * sn + h * cs) * scaleUnit(u, v, h)
+    }
+
+    private val bounds: DoubleArray = run {
+        var minX = Double.MAX_VALUE
+        var maxX = -Double.MAX_VALUE
+        var minY = Double.MAX_VALUE
+        var maxY = -Double.MAX_VALUE
+        fun add(x: Double, y: Double) {
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+        }
+        val u0 = -frameLeftSquares.toDouble()
+        val u1 = 8.0 + frameRightSquares
+        val v0 = -frameTopSquares.toDouble()
+        val v1 = 8.0 + frameBottomSquares
+        for (u in doubleArrayOf(u0, u1)) {
+            for (v in doubleArrayOf(v0, v1)) add(unitX(u, v, 0.0), unitY(u, v, 0.0))
+            add(unitX(u, v1, -edgeSquares), unitY(u, v1, -edgeSquares))
+        }
+        // 后排棋子头顶
+        for (c in 0..7) {
+            val u = c + 0.5
+            val s = scaleUnit(u, 0.5, 0.0)
+            add(unitX(u, 0.5, 0.0), unitY(u, 0.5, 0.0) - headAboveAnchor * s)
+        }
+        doubleArrayOf(minX, maxX, minY, maxY)
+    }
+
+    private val contentW = bounds[1] - bounds[0]
+    private val contentH = bounds[3] - bounds[2]
+
+    /** 棋盘中心处一格的像素宽。 */
+    val cellPx: Int = floor(min(componentPx / contentW, maxHeightPx / contentH)).toInt().coerceAtLeast(1)
     val cell = cellPx.toFloat()
 
-    /** 一行在屏幕上的高度（格宽 × [rowScale]）。 */
+    /** 棋盘中心处一行在屏幕上的高度。 */
     val rowPx: Float = cell * rowScale
 
-    /** 棋盘面在屏幕上的高度。 */
-    val boardHeightPx: Float = rowPx * 8f
+    /** 内容（头顶到正面厚度下沿）的像素高。 */
+    val contentHeightPx: Float = (contentH * cellPx).toFloat()
 
-    /** 从可见头顶到正面厚度下沿的高度（像素）。 */
-    val contentHeightPx: Float = contentSquares * cell
+    private val centerX: Double = (componentPx - contentW * cellPx) / 2.0 - bounds[0] * cellPx
+    private val centerY: Double =
+        (maxHeightPx - contentH * cellPx) * verticalBias.coerceIn(0f, 1f) - bounds[2] * cellPx
 
-    /** 左右外框带外侧离组件边的距离（目标 ≤ [MAX_SIDE_INSET_PX]）。 */
-    val sideInset: Float = (componentPx - widthDenominator * cellPx) / 2f
+    /** 可见棋子头顶的 y（内容总在组件内，所以 ≥ 0）。 */
+    val headTopY: Float get() = (centerY + bounds[2] * cellPx).toFloat()
 
-    val frameLeftPx: Float = frameLeftSquares * cell
-    val frameBottomPx: Float = frameBottomSquares * cell * bandScale
-    val frameTopPx: Float = frameTopSquares * cell * bandScale
-    val frameRightPx: Float = frameRightSquares * cell
-
-    /** 棋盘正面厚度（像素），画在下框带下面。 */
-    val edgePx: Float = edgeSquares * cell
-
-    /** 内容（头顶到正面厚度）比组件矮时，按 [verticalBias] 分到上下的空白。 */
-    private val bottomGap: Float =
-        ((maxHeightPx - contentSquares * cell) * (1f - verticalBias)).coerceAtLeast(0f)
-
-    /** 棋盘下沿。 */
-    val boardBottom: Float = maxHeightPx - bottomGap - edgePx - frameBottomPx
-
-    val boardTop: Float = boardBottom - boardHeightPx
-
-    /** 棋盘左沿（左边是坐标带）。 */
-    val boardLeft: Float = sideInset + frameLeftPx
-
-    val boardRight: Float get() = boardLeft + boardSizePx
-
-    val boardRect: Rect get() = Rect(boardLeft, boardTop, boardRight, boardBottom)
-
-    /** 外框带的外沿（不含正面厚度）。 */
-    val frameOuterLeft: Float get() = sideInset
-    val frameOuterTop: Float get() = boardTop - frameTopPx
-    val frameOuterRight: Float get() = componentPx - sideInset
-    val frameOuterBottom: Float get() = boardBottom + frameBottomPx
-
-    /** 正面厚度的下沿。 */
-    val edgeBottom: Float get() = frameOuterBottom + edgePx
-
-    /** 可见棋子头顶的 y；小于 0 表示伸出组件上边界。 */
-    val headTopY: Float get() = boardTop - headroomSquares * cell
-
-    /** 头顶伸出组件上边界的像素（0 表示完全在组件内）。 */
+    /** 头顶伸出组件上边界的像素（现在的布局不让伸出，恒为 0）。 */
     val topOverflowPx: Float get() = (-headTopY).coerceAtLeast(0f)
 
-    /** 左边坐标带中心 x（带从外框外沿到棋盘左沿）。 */
-    val leftBandCenterX: Float get() = sideInset + frameLeftPx / 2f
+    /** 正面厚度下沿（屏幕最低点）。 */
+    val edgeBottom: Float get() = (centerY + bounds[3] * cellPx).toFloat()
 
-    /** 下边坐标带中心 y。 */
-    val bottomBandCenterY: Float get() = boardBottom + frameBottomPx / 2f
+    // ---- 平面坐标 ↔ 屏幕 ----
+
+    /** 平面格坐标 (u, v)（单位格，可以超出 0..8 到外框上）+ 离棋盘面的高度 h → 屏幕。 */
+    fun project(u: Float, v: Float, h: Float = 0f): Offset = Offset(
+        (centerX + unitX(u.toDouble(), v.toDouble(), h.toDouble()) * cellPx).toFloat(),
+        (centerY + unitY(u.toDouble(), v.toDouble(), h.toDouble()) * cellPx).toFloat(),
+    )
+
+    /** 平面坐标第 v 格（屏幕行，可以带小数）处相对棋盘中心的近大远小比例。 */
+    fun scaleAt(v: Float): Float = scaleUnit(0.0, v.toDouble(), 0.0).toFloat()
+
+    /** 某格棋子的缩放（格子中心那一行）。 */
+    fun scaleAt(square: String): Float = scaleAt(screenRow(square) + 0.5f)
+
+    /**
+     * 平面像素坐标 → 屏幕的 3×3 矩阵（行优先，可直接给 android.graphics.Matrix.setValues）。
+     * 正交时是仿射（竖向压 sin 仰角），透视时最后一行不为 (0, 0, 1)。
+     */
+    val planeMatrix: FloatArray = run {
+        val b = cs / dist
+        val a = 1.0 + 4.0 * cs / dist
+        val c = cellPx.toDouble()
+        val m = doubleArrayOf(
+            1.0, -centerX * b / c, centerX * a - 4.0 * c,
+            0.0, sn - centerY * b / c, centerY * a - 4.0 * c * sn,
+            0.0, -b / c, a,
+        )
+        FloatArray(9) { (m[it] / a).toFloat() }
+    }
+
+    private val inverse: DoubleArray = invert3(DoubleArray(9) { planeMatrix[it].toDouble() })
+
+    /** 屏幕 → 平面像素坐标。 */
+    fun toPlane(position: Offset): Offset {
+        val x = position.x.toDouble()
+        val y = position.y.toDouble()
+        val w = inverse[6] * x + inverse[7] * y + inverse[8]
+        return Offset(
+            ((inverse[0] * x + inverse[1] * y + inverse[2]) / w).toFloat(),
+            ((inverse[3] * x + inverse[4] * y + inverse[5]) / w).toFloat(),
+        )
+    }
 
     fun columnOf(file: Int): Int = if (flipped) 7 - file else file
 
@@ -148,39 +174,34 @@ class BoardGeometry(
 
     fun screenRow(square: String): Int = rowOf(rankOf(square))
 
+    /** 屏幕上格子左上角（平面角点的投影）。 */
     fun squareTopLeft(square: String): Offset {
-        val i = squareIndex(square)
-        if (i < 0) return Offset(boardLeft, boardTop)
-        return Offset(
-            boardLeft + screenColumn(square) * cell,
-            boardTop + screenRow(square) * rowPx,
-        )
+        if (squareIndex(square) < 0) return project(0f, 0f)
+        return project(screenColumn(square).toFloat(), screenRow(square).toFloat())
     }
 
     /** 屏幕上的格子中心（= 棋子底座中心）。 */
-    fun squareCenter(square: String): Offset = squareTopLeft(square) + Offset(cell / 2f, rowPx / 2f)
+    fun squareCenter(square: String): Offset {
+        if (squareIndex(square) < 0) return project(0.5f, 0.5f)
+        return project(screenColumn(square) + 0.5f, screenRow(square) + 0.5f)
+    }
 
-    /** 平面坐标（方格，未压扁）里的格子左上角；配合 [planeTransform] 画在棋盘面上。 */
+    /** 平面像素坐标里的格子左上角；配合 [planeMatrix] 画在棋盘面上。 */
     fun planeTopLeft(square: String): Offset {
-        val i = squareIndex(square)
-        if (i < 0) return Offset(boardLeft, boardTop)
-        return Offset(
-            boardLeft + screenColumn(square) * cell,
-            boardTop + screenRow(square) * cell,
-        )
+        if (squareIndex(square) < 0) return Offset.Zero
+        return Offset(screenColumn(square) * cell, screenRow(square) * cell)
     }
 
     fun planeCenter(square: String): Offset = planeTopLeft(square) + Offset(cell / 2f, cell / 2f)
 
-    /** 平面坐标 → 屏幕：竖向以 boardTop 为轴压 [rowScale]。 */
-    val planePivot: Offset get() = Offset(0f, boardTop)
-
     /** 棋盘外的点（外框带、顶部预留区）返回 null。 */
     fun squareAt(position: Offset): String? {
-        if (position.x < boardLeft || position.x >= boardLeft + boardSizePx) return null
-        if (position.y < boardTop || position.y >= boardBottom) return null
-        val col = ((position.x - boardLeft) / cell).toInt().coerceIn(0, 7)
-        val row = ((position.y - boardTop) / rowPx).toInt().coerceIn(0, 7)
+        val p = toPlane(position)
+        val u = p.x / cell
+        val v = p.y / cell
+        if (u < 0f || u >= 8f || v < 0f || v >= 8f) return null
+        val col = u.toInt().coerceIn(0, 7)
+        val row = v.toInt().coerceIn(0, 7)
         val file = if (flipped) 7 - col else col
         val rank = if (flipped) row else 7 - row
         return squareName(file, rank)
@@ -192,17 +213,18 @@ class BoardGeometry(
      * 不参与判断的格子返回 null。轮廓近似成以底座为下端、宽 0.72 格的竖条。
      */
     fun pieceAt(position: Offset, heightOf: (String) -> Float?): String? {
+        if (flat) return null   // 俯视平面棋子不会盖住别的格子
         for (row in 7 downTo 0) {
             for (col in 0..7) {
                 val file = if (flipped) 7 - col else col
                 val rank = if (flipped) row else 7 - row
                 val square = squareName(file, rank)
                 val height = heightOf(square) ?: continue
-                val cx = boardLeft + (col + 0.5f) * cell
-                val cy = boardTop + (row + 0.5f) * rowPx
-                if (abs(position.x - cx) > cell * 0.36f) continue
-                val bottom = cy + rowPx * 0.45f
-                val top = cy + cell * 0.20f - height * cell
+                val c = project(col + 0.5f, row + 0.5f)
+                val k = cell * scaleAt(row + 0.5f)
+                if (abs(position.x - c.x) > k * 0.36f) continue
+                val bottom = c.y + k * rowScale * 0.45f
+                val top = c.y + k * 0.20f - height * k
                 if (position.y in top..bottom) return square
             }
         }
@@ -210,18 +232,19 @@ class BoardGeometry(
     }
 
     companion object {
-        /** skin.json / 可见头高算出来之前的占位值（旧 60.5° 素材）。 */
-        const val DEFAULT_HEADROOM_SQUARES = 0.3434f
-
-        /** skin.json 解析出来之前的压扁比例（当前素材 45° 正交 = sin45°）。 */
-        const val DEFAULT_ROW_SCALE = 0.7071f
+        /** skin.json / 可见头高算出来之前的占位值。 */
+        const val DEFAULT_HEADROOM_SQUARES = 0.75f
 
         /** 旧名字，外部还引用着。 */
         const val HEADROOM_SQUARES = DEFAULT_HEADROOM_SQUARES
 
-        /** 左/下坐标带宽度（格）：显示坐标时。 */
+        /** skin.json 解析出来之前的视角（当前素材）。 */
+        const val DEFAULT_ELEVATION_DEG = 55f
+        const val DEFAULT_DISTANCE_SQUARES = 0f
+
+        /** 左/下坐标带宽度（格）：显示坐标时。下带斜着看会变扁，比左带宽一点，坐标字才放得下。 */
         const val FRAME_LEFT = 0.32f
-        const val FRAME_BOTTOM = 0.32f
+        const val FRAME_BOTTOM = 0.40f
 
         /** 上/右细边宽度（格）。 */
         const val FRAME_TOP = 0.10f
@@ -230,13 +253,25 @@ class BoardGeometry(
         /** 不显示坐标时左/下带缩到多宽。 */
         const val FRAME_NO_COORDS = 0.12f
 
-        /** 左右外框外沿离组件边的目标最大距离（px）。 */
-        const val MAX_SIDE_INSET_PX = 16f
-
-        /** 棋盘木板的厚度（格宽）；按 cos(仰角) 露出正面。 */
+        /** 棋盘木板的厚度（格），斜着看时露出正面。 */
         const val EDGE_SQUARES = 0.14f
 
-        /** 头顶允许伸出组件上边界的最大格数。 */
-        const val MAX_TOP_OVERFLOW_SQUARES = 0.5f
+        /** 正交用一个很远的距离代替（误差 < 0.01%），公式不用分两套。 */
+        private const val ORTHO_DISTANCE = 1.0e6
+
+        private fun invert3(m: DoubleArray): DoubleArray {
+            val a = m[0]; val b = m[1]; val c = m[2]
+            val d = m[3]; val e = m[4]; val f = m[5]
+            val g = m[6]; val h = m[7]; val i = m[8]
+            val A = e * i - f * h
+            val B = -(d * i - f * g)
+            val C = d * h - e * g
+            val det = a * A + b * B + c * C
+            return doubleArrayOf(
+                A / det, -(b * i - c * h) / det, (b * f - c * e) / det,
+                B / det, (a * i - c * g) / det, -(a * f - c * d) / det,
+                C / det, -(a * h - b * g) / det, (a * e - b * d) / det,
+            )
+        }
     }
 }

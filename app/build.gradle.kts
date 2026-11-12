@@ -21,14 +21,22 @@ android {
         applicationId = "app.chessy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "CMD_GATEWAY_KEY", "\"${lp("cmd.key")}\"")
         buildConfigField("String", "OPENCODE_GATEWAY_KEY", "\"${lp("opencode.key")}\"")
         // 在线更新地址里的随机目录（tools/publish_update.sh 发布到同一个目录）；空 = 不检查更新
         buildConfigField("String", "UPDATE_PATH", "\"${lp("update.secret")}\"")
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+        // 视角对比用的测试版：-Pchessy.testLabel=xxx 会装成另一个 App（包名加后缀、不检查在线更新），
+        // 能和正式版并排装在手机上
+        (findProperty("chessy.testLabel") as String?)?.let { label ->
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["appLabel"] = label
+            buildConfigField("String", "UPDATE_PATH", "\"\"")
+        }
     }
     signingConfigs {
         create("release") {

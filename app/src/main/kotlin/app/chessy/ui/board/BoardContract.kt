@@ -8,7 +8,14 @@ import androidx.compose.runtime.Immutable
  */
 
 /** 皮肤。素材在 assets/art/<assetDir>/（见 art/README.md 的"App 素材约定"）。 */
-enum class BoardSkin(val assetDir: String) { WOOD("wood"), DARK("dark") }
+enum class BoardSkin(val assetDir: String, val flat: Boolean = false) {
+    WOOD("wood"),
+    DARK("dark"),
+
+    /** 平面：俯视棋盘 + 2D 棋子（设置里"棋盘样式：平面"），棋盘图和配色沿用对应的立体皮肤。 */
+    WOOD_FLAT("wood-flat", flat = true),
+    DARK_FLAT("dark-flat", flat = true),
+}
 
 /** 教学标记的颜色语义（M2 的教练层会大量使用）。具体色值由棋盘实现按皮肤决定。 */
 enum class MarkKind {

@@ -200,6 +200,25 @@ class ScreenshotHarness {
     }
 
     @Test(timeout = 120_000)
+    fun coachFlat_light() = capture(
+        "coach_flat_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后。", pending = false)),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        runBlocking { repo.setBoardStyle(app.chessy.ui.settings.BoardStyle.FLAT) }
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachFlat_dark() = capture(
+        "coach_flat_dark", Routes.GAME, coach = coachSampleGame(italianGame()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        runBlocking { repo.setBoardStyle(app.chessy.ui.settings.BoardStyle.FLAT) }
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
     fun settingsUpdate_light() = capture(
         "settings_update_light", Routes.SETTINGS,
         actions = { it.onNodeWithTag("update_section").performScrollTo() },
@@ -375,6 +394,7 @@ class ScreenshotHarness {
     /** 深色 / 浅色皮肤先写进 DataStore，首帧之后就会切过来。 */
     private fun SettingsRepository.applyTheme(mode: SkinMode) = runBlocking {
         setBoardFocus(false)
+        setBoardStyle(app.chessy.ui.settings.BoardStyle.THREE_D)
         setSkin(mode)
         setSound(true)
         setHaptics(true)

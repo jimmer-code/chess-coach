@@ -47,6 +47,7 @@ class CoachUiTest {
             settings.setAllowOnlineExplain(true)
             settings.setSkin(app.chessy.ui.settings.SkinMode.WOOD)
             settings.setBoardFocus(false)
+            settings.setBoardStyle(app.chessy.ui.settings.BoardStyle.THREE_D)
         }
         compose.setContent {
             ChessyUi(

@@ -18,6 +18,9 @@ import java.io.IOException
 /** 皮肤：跟随系统 / 固定木质 / 固定暗色。 */
 enum class SkinMode { SYSTEM, WOOD, DARK }
 
+/** 棋盘样式：立体（3D 渲染棋子、斜着看）/ 平面（俯视、2D 棋子，和 chess.com 的 2D 棋盘一样）。 */
+enum class BoardStyle { THREE_D, FLAT }
+
 data class AppSettings(
     val sound: Boolean = true,
     val haptics: Boolean = true,
@@ -29,6 +32,7 @@ data class AppSettings(
     val allowOnlineExplain: Boolean = true,
     /** 对局页的棋盘模式：收起开局条、局势条、教练气泡和着法列表，棋盘尽量大（对局页顶栏切换）。 */
     val boardFocus: Boolean = false,
+    val boardStyle: BoardStyle = BoardStyle.THREE_D,
 )
 
 /** 新对局页上次的选择（性格每局随机、对玩家不可见，所以不存）。 */
@@ -66,6 +70,7 @@ class SettingsRepository(private val context: Context) {
         val showEvalNumbers = booleanPreferencesKey("coach_show_numbers")
         val allowOnlineExplain = booleanPreferencesKey("coach_allow_online")
         val boardFocus = booleanPreferencesKey("game_board_focus")
+        val boardStyle = stringPreferencesKey("board_style")
     }
 
     private val preferences = context.applicationContext.chessyDataStore.data
@@ -81,6 +86,8 @@ class SettingsRepository(private val context: Context) {
             showEvalNumbers = p[Keys.showEvalNumbers] ?: false,
             allowOnlineExplain = p[Keys.allowOnlineExplain] ?: true,
             boardFocus = p[Keys.boardFocus] ?: false,
+            boardStyle = p[Keys.boardStyle]?.let { runCatching { BoardStyle.valueOf(it) }.getOrNull() }
+                ?: BoardStyle.THREE_D,
         )
     }
 
@@ -100,6 +107,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShowEvalNumbers(on: Boolean) = update { it[Keys.showEvalNumbers] = on }
     suspend fun setAllowOnlineExplain(on: Boolean) = update { it[Keys.allowOnlineExplain] = on }
     suspend fun setBoardFocus(on: Boolean) = update { it[Keys.boardFocus] = on }
+    suspend fun setBoardStyle(style: BoardStyle) = update { it[Keys.boardStyle] = style.name }
 
     suspend fun setNewGamePrefs(prefs: NewGamePrefs) = update {
         it[Keys.elo] = prefs.opponentElo
