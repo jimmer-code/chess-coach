@@ -74,7 +74,7 @@ King's Knight Opening	王翼马开局	直译
 King's Pawn Game	王兵开局	直译
 King's Pawn Opening	王兵开局	直译
 Kádas Opening	卡达什开局	音译
-Lasker Simul Special	拉斯克车轮表演特别变	无通用译名，按含义译
+Lasker Simul Special	拉斯克车轮战特别变例	无通用译名，按含义译
 Latvian Gambit	拉脱维亚弃兵	直译
 Latvian Gambit Accepted	拉脱维亚弃兵接受	同上
 Lemming Defense	旅鼠防御	直译
@@ -85,12 +85,12 @@ London System, with Be2	伦敦体系，Be2 变着	无固定译名，按着法说
 Marienbad System	马里恩巴德体系	音译
 Mexican Defense	墨西哥防御	直译
 Mieses Opening	米塞斯开局	音译
-Mikenas Defense	米肯纳斯防御	音译
+Mikenas Defense	米克纳斯防御	音译（T-13 统一人名）
 Modern Defense	现代防御	通行译名
 Montevideo Defense	蒙得维的亚防御	音译
 Neo-Grünfeld Defense	新格林菲尔德防御	同 Grünfeld
 Nimzo-Indian Defense	尼姆佐维奇防御	任务书给定译名
-Nimzo-Larsen Attack	尼姆佐-拉尔森攻击	音译
+Nimzo-Larsen Attack	尼姆佐-拉森攻击	音译（T-13 统一人名）
 Nimzowitsch Defense	尼姆佐维奇防御	指 1...Nc6，与尼姆佐-印度区分
 Old Indian Defense	老印度防御	与“古印度防御”区分
 Owen Defense	欧文防御	音译
@@ -104,14 +104,14 @@ Polish Opening, with d5	波兰开局，d5 变着	无固定译名，按着法说�
 Ponziani Opening	庞齐亚尼开局	音译
 Portuguese Opening	葡萄牙开局	直译
 Pseudo Queen's Indian Defense	伪后翼印度防御	直译
-Pterodactyl Defense	翼龙防御	直译
+Pterodactyl Defense	翼手龙防御	直译（T-13 统一）
 Queen's Gambit	后翼弃兵	任务书给定译名
 Queen's Gambit Accepted	后翼弃兵接受	同上
 Queen's Gambit Declined	后翼弃兵拒绝	同上
 Queen's Indian Accelerated	加速后翼印度防御	直译
 Queen's Indian Defense	后翼印度防御	通行译名
 Queen's Indian Defense, with e3	后翼印度防御，e3 变着	无固定译名，按着法说明
-Queen's Indian Defense, with e3, Bb4+ Line	后翼印度防御，e3 变着，Bb4+ 线路	无固定译名，按着法说明
+Queen's Indian Defense, with e3, Bb4+ Line	后翼印度防御，e3 变着，Bb4+ 着法	无固定译名，按着法说明
 Queen's Pawn Game	后兵开局	直译
 Queen's Pawn, Mengarini Attack	后兵开局，门加里尼攻击	音译
 Rapport-Jobava System	拉波尔特-约巴瓦体系	音译
@@ -132,7 +132,7 @@ Slav Defense	斯拉夫防御	通行译名
 Slav Indian	斯拉夫印度防御	直译
 Sodium Attack	钠攻击	1.Na3 的文字游戏，无通用译名，直译
 St. George Defense	圣乔治防御	直译
-Tarrasch Defense	塔拉什防御	通行译名
+Tarrasch Defense	塔拉施防御	通行译名（T-13 统一为塔拉施）
 Three Knights Opening	三马开局	直译
 Torre Attack	托雷攻击	音译
 Trompowsky Attack	特罗姆波夫斯基攻击	通行译名
@@ -166,16 +166,16 @@ Open	开放变例	通用叫法
 Open Variation	开放变例	通用叫法
 Open Defense	开放防御	通用叫法
 Open System	开放体系	通用叫法
-Main Line	主变例	通用叫法
+Main Line	主线	通用叫法（T-13 统一为“线”）
 Modern Variation	现代变例	通用叫法
-Modern Line	现代线路	通用叫法
+Modern Line	现代着法	通用叫法（T-13 统一 Line=着法）
 Modern Attack	现代攻击	通用叫法
 Modern Defense	现代防御	通用叫法
 Modern Steinitz Defense	现代斯坦尼茨防御	通用叫法
 Normal Variation	正常变例	通用叫法
 Symmetrical Variation	对称变例	通用叫法
 Fianchetto Variation	侧翼出象变例	通用叫法
-Fianchetto Line	侧翼出象线路	通用叫法
+Fianchetto Line	侧翼出象着法	通用叫法（T-13 统一 Line=着法）
 Fianchetto Defense	侧翼出象防御	通用叫法
 Two Knights Defense	双马防御	通用叫法
 Two Knights Variation	双马变例	通用叫法
@@ -185,12 +185,12 @@ Four Pawns Attack	四兵攻击	通用叫法
 Orthodox Defense	正统防御	通用叫法
 Orthodox Variation	正统变例	通用叫法
 Retreat Variation	退却变例	通用叫法
-Positional Variation	位置变例	通用叫法
+Positional Variation	局面变例	通用叫法（T-13 统一为“局面”）
 Central Variation	中心变例	通用叫法
 Quiet Variation	安静变例	通用叫法
 Quiet System	安静体系	通用叫法
 Traditional Variation	传统变例	通用叫法
-King's Pawn Line	王兵线路	直译
+King's Pawn Line	王兵着法	直译（T-13 统一 Line=着法）
 Poisoned Pawn Variation	毒兵变例	通用叫法
 Sicilian	西西里	通用叫法
 Yugoslav Attack	南斯拉夫攻击	通用叫法
@@ -247,9 +247,9 @@ Schliemann Defense	施利曼防御	音译
 Chigorin Defense	奇戈林防御	音译
 Chigorin Variation	奇戈林变例	音译
 Winawer Variation	维纳维尔变例	音译（亦作维纳沃）
-Tarrasch Variation	塔拉什变例	音译
-Tarrasch Defense	塔拉什防御	音译
-Semi-Tarrasch Defense	半塔拉什防御	音译
+Tarrasch Variation	塔拉施变例	音译（T-13 统一为塔拉施）
+Tarrasch Defense	塔拉施防御	音译（T-13 统一为塔拉施）
+Semi-Tarrasch Defense	半塔拉施防御	音译（T-13 统一为塔拉施）
 Rubinstein Variation	鲁宾斯坦变例	音译
 Rubinstein System	鲁宾斯坦体系	音译
 Bogoljubow Variation	波戈柳博夫变例	音译
@@ -258,8 +258,8 @@ Steinitz Variation	斯坦尼茨变例	音译
 Steinitz Defense	斯坦尼茨防御	音译
 Nimzowitsch Variation	尼姆佐维奇变例	音译
 Alekhine Variation	阿廖欣变例	音译
-Botvinnik Variation	博特温尼克变例	音译
-Botvinnik System	博特温尼克体系	音译
+Botvinnik Variation	鲍特维尼克变例	音译（T-13 统一为鲍特维尼克）
+Botvinnik System	鲍特维尼克体系	音译（T-13 统一为鲍特维尼克）
 Capablanca Variation	卡帕布兰卡变例	音译
 Averbakh Variation	阿维尔巴赫变例	音译
 Bronstein Variation	布龙斯坦变例	音译
@@ -298,3 +298,1961 @@ Panov Attack	帕诺夫攻击	音译
 Sämisch Variation	泽米施变例	音译
 Hanham Variation	汉纳姆变例	音译
 Sozin Attack	索津攻击	音译
+# ---------------------------------------------------------------- 变例片段（T-13）
+# T-13：补齐 Lichess 名字里全部变例片段的译名（改前 1944 个缺译名，改后 0），按英文字母序。
+# 术语（统一）：Variation 变例；Attack 攻击；Gambit 弃兵（弃的是兵）；Countergambit 反弃兵；
+#   Counterattack 反击；Defense 防御；System 体系；Line 着法（Main Line 主线、Sideline 支线）；
+#   Opening 开局；Formation 阵型；Accepted 接受；Declined 拒绝；Deferred 延迟（中文前置，如“延迟阿拉平防御”）；
+#   Reversed 反向（中文前置）；Accelerated 加速；Hyperaccelerated 超加速；Neo 新；Semi 半；Pseudo 伪；
+#   Anti 反；Classical 古典；Modern 现代；Closed 封闭；Open 开放；Fianchetto 侧翼出象；Exchange 兑换；
+#   Advance 前进；Symmetrical 对称；Trap 陷阱；Transfer 转移；Move Order 着法顺序。
+# 说明列：人名=音译（新华社译名表风格，有通行译名的按通行译名，同一名字在全表统一：
+#   Alekhine 阿廖欣、Nimzowitsch 尼姆佐维奇、Kasparov 卡斯帕罗夫、Fischer 菲舍尔、Steinitz 斯坦尼茨、
+#   Tarrasch 塔拉施、Rubinstein 鲁宾斯坦、Petrosian 彼得罗相）；地名=通行译名（Vienna 维也纳、
+#   Budapest 布达佩斯、Leningrad 列宁格勒）；意译=网络梗/冷门绰号（Aged Gibbon 老长臂猿、
+#   Monkey's Bum 猴子屁股、Sea-Cadet 海军学员、Gaw-Paw 瞪眼等）；着法=纯着法片段保留着法原样
+#   （a6、Be7、4. Bg5、…a6 支线、含 Bc5），只翻文字部分。同一个人名在全表统一，由 check_terms.py 校验。
+.. a6 Sideline	…a6 支线	着法
+150 Attack	150 攻击	着法
+4. Bg5	4. Bg5	着法
+a6	a6	着法
+Aachen Gambit	亚琛弃兵	地名
+Abbazia Defense	阿巴齐亚防御	地名
+Abonyi Variation	阿博尼变例	人名
+Abrahams Variation	亚伯拉罕斯变例	人名
+Accelerated Averbakh Variation	加速阿维尔巴赫变例	术语
+Accelerated Gurgenidze	加速古尔格尼泽	术语
+Accelerated London System	加速伦敦体系	术语
+Accelerated Mannheim Variation	加速曼海姆变例	术语
+Accelerated Meran Variation	加速梅兰变例	术语
+Accelerated Move Order	加速着法顺序	术语
+Accelerated Panov Attack	加速帕诺夫攻击	术语
+Accelerated Variation	加速变例	术语
+Achilles-Omega Gambit	阿基里斯-欧米伽弃兵	人名
+Acton Extension	阿克顿延伸	人名
+Adams Attack	亚当斯攻击	人名
+Adams' Gambit	亚当斯弃兵	人名
+Adhiban Gambit	阿迪班弃兵	人名
+Adler Variation	阿德勒变例	人名
+Adorjan Defense	阿多扬防御	人名
+Adorjan Gambit	阿多扬弃兵	人名
+Advance	前进	术语
+Advance Line	前进着法	术语
+Advance System	前进体系	术语
+Aged Gibbon Gambit	老长臂猿弃兵	意译
+Agincourt Defense	阿金库尔防御	地名
+Aitken Variation	艾特肯变例	人名
+Akahi Variation	阿卡希变例	人名
+Alapin Defense	阿拉平防御	人名
+Alapin Formation	阿拉平阵型	人名
+Alapin Gambit	阿拉平弃兵	人名
+Alapin Opening	阿拉平开局	人名
+Alapin's Defense Deferred	延迟阿拉平防御	人名
+Alapin-Steinitz Variation	阿拉平-斯坦尼茨变例	人名
+Alatortsev System	阿拉托尔采夫体系	人名
+Alatortsev Variation	阿拉托尔采夫变例	人名
+Alatortsev-Lisitsyn Line	阿拉托尔采夫-利西岑着法	人名
+Albin Gambit	阿尔宾弃兵	人名
+Albin Variation	阿尔宾变例	人名
+Albin-Blackburne Gambit	阿尔宾-布莱克本弃兵	人名
+Albin-Chatard Gambit	阿尔宾-沙塔尔弃兵	人名
+Alburt Defense	阿尔伯特防御	人名
+Alburt Variation	阿尔伯特变例	人名
+Alburt-Miles Variation	阿尔伯特-迈尔斯变例	人名
+Alekhine Attack	阿廖欣攻击	人名
+Alekhine Gambit	阿廖欣弃兵	人名
+Alekhine Gambit Accepted	阿廖欣弃兵接受	人名
+Alekhine Line	阿廖欣着法	人名
+Alekhine System	阿廖欣体系	人名
+Alekhine-Chatard Attack	阿廖欣-沙塔尔攻击	人名
+Alekhine-Maróczy Gambit	阿廖欣-马罗齐弃兵	人名
+Alessi Gambit	阿莱西弃兵	人名
+Alien Gambit	外星人弃兵	意译
+Allgaier	阿尔盖尔	人名
+Allgaier Gambit	阿尔盖尔弃兵	人名
+Alua Variation	阿卢阿变例	人名
+American Attack	美国攻击	地名
+American Variation	美国变例	地名
+Ampel Variation	安佩尔变例	人名
+Amsterdam Variation	阿姆斯特丹变例	地名
+Anderssen Attack	安德森攻击	人名
+Anderssen Counterattack	安德森反击	人名
+Anderssen Defense	安德森防御	人名
+Anderssen Gambit	安德森弃兵	人名
+Anderssen Variation	安德森变例	人名
+Anderssen-Cordel Gambit	安德森-科德尔弃兵	人名
+Andersson Variation	安德松变例	人名
+Andreaschek Gambit	安德烈亚舍克弃兵	人名
+Anglo-Dutch Defense	盎格鲁-荷兰防御	术语
+Anglo-Dutch Variation	盎格鲁-荷兰变例	术语
+Anglo-Grünfeld Defense	盎格鲁-格林菲尔德防御	术语
+Anglo-Grünfeld Variation	盎格鲁-格林菲尔德变例	术语
+Anglo-Indian Defense	盎格鲁-印度防御	术语
+Anglo-Lithuanian Variation	盎格鲁-立陶宛变例	术语
+Anglo-Scandinavian Defense	盎格鲁-斯堪的纳维亚防御	术语
+Anglo-Slav Opening	盎格鲁-斯拉夫开局	术语
+Anglo-Slav Variation	盎格鲁-斯拉夫变例	术语
+Anhanguera	安汉格拉	人名
+Antal Defense	安塔尔防御	人名
+Anti-Alapin Gambit	反阿拉平弃兵	术语
+Anti-Anti-Grünfeld	反反格林菲尔德	术语
+Anti-Benoni Variation	反别诺尼变例	术语
+Anti-Berlin Variation	反柏林变例	术语
+Anti-Cambridge Springs Variation	反剑桥泉城变例	术语
+Anti-Classical Line	反古典着法	术语
+Anti-Colle	反科勒	术语
+Anti-English	反英国式	术语
+Anti-Fried Liver Defense	反炸肝防御	意译
+Anti-Grünfeld	反格林菲尔德	术语
+Anti-Leningrad	反列宁格勒	术语
+Anti-Marshall	反马歇尔	术语
+Anti-Modern	反现代	术语
+Anti-Moscow Gambit	反莫斯科弃兵	术语
+Anti-Nimzo-Indian	反尼姆佐-印度	术语
+Anti-Noteboom	反诺特布姆	术语
+Anti-Noteboom Gambit	反诺特布姆弃兵	术语
+Anti-Noteboom Variation	反诺特布姆变例	术语
+Anti-Philidor	反菲利多尔	术语
+Anti-Queen's Indian System	反后印度体系	术语
+Anti-Qxd4 Move Order	反 Qxd4 着法顺序	术语
+Anti-Qxd4 Move Order Accepted	反 Qxd4 着法顺序接受	术语
+Anti-Sozin Variation	反索津变例	术语
+Anti-Stonewall	反石墙	术语
+Anti-Sveshnikov Variation	反斯维什尼科夫变例	术语
+Anti-Tartakower Variation	反塔尔塔科韦尔变例	术语
+Anti-Torre	反托雷	术语
+Anti-Veresov	反韦列索夫	术语
+Anti-Winawer Gambit	反维纳维尔弃兵	术语
+Apocalypse Attack	天启攻击	意译
+Arafat Gambit	阿拉法特弃兵	人名
+Arctic Defense	北极防御	地名
+Argentine Counterattack	阿根廷反击	地名
+Argentine Variation	阿根廷变例	地名
+Argentinian Gambit	阿根廷弃兵	地名
+Arkhangelsk Variation	阿尔汉格尔斯克变例	地名
+Armenian Line	亚美尼亚着法	地名
+Aronin System	阿罗宁体系	人名
+Aronin-Taimanov Defense	阿罗宁-泰曼诺夫防御	人名
+Asten Gambit	阿斯滕弃兵	人名
+Australian Gambit	澳大利亚弃兵	地名
+Austriadactylus Western	奥地利指龙西式	意译
+Austrian	奥地利	地名
+Austrian Defense	奥地利防御	地名
+Averbakh Gambit	阿维尔巴赫弃兵	人名
+Averbakh System	阿维尔巴赫体系	人名
+Averbakh-Grivas Attack	阿维尔巴赫-格里瓦斯攻击	人名
+Baeuerle Gambit	鲍尔勒弃兵	人名
+Bahr Gambit	巴尔弃兵	人名
+Baldwin Gambit	鲍德温弃兵	人名
+Balla Variation	巴拉变例	人名
+Balogh Defense	巴洛格防御	人名
+Balogh Variation	巴洛格变例	人名
+Baltic Defense	波罗的海防御	地名
+Banker Variation	银行家变例	意译
+Banzai-Leong Gambit	万岁-梁弃兵	意译
+Barcza Line	巴尔查着法	人名
+Barcza Variation	巴尔查变例	人名
+Bardeleben Variation	巴德莱本变例	人名
+Barmen Defense	巴门防御	地名
+Barmen Variation	巴门变例	地名
+Barry Attack	巴里攻击	人名
+Basman Defense	巴斯曼防御	人名
+Basman Gambit	巴斯曼弃兵	人名
+Basman System	巴斯曼体系	人名
+Basman-Palatnik Double Gambit	巴斯曼-帕拉特尼克双弃兵	人名
+Basman-Palatnik Gambit	巴斯曼-帕拉特尼克弃兵	人名
+Basman-Williams Attack	巴斯曼-威廉姆斯攻击	人名
+Basque Gambit	巴斯克弃兵	地名
+Bastrikov Variation	巴斯特里科夫变例	人名
+Batavo Gambit	巴塔沃弃兵	人名
+Batavo-Polish Attack	巴塔沃-波兰攻击	人名
+Battambang Variation	马德望变例	地名
+Battery Variation	火力线变例	意译
+Bavarian Gambit	巴伐利亚弃兵	地名
+Bayonet Attack	刺刀攻击	意译
+Bayreuth Variation	拜罗伊特变例	地名
+Bd3 Line	Bd3 着法	着法
+Be6 Line	Be6 着法	着法
+Be7	Be7	着法
+Becker Defense	贝克尔防御	人名
+Beefeater Variation	卫兵变例	意译
+Been-Koomen Variation	贝恩-科门变例	人名
+Beginner's Trap	初学陷阱	直译
+Behting Variation	贝京变例	人名
+Belezky Line	别列兹基着法	人名
+Belgrade Gambit	贝尔格莱德弃兵	地名
+Bello Gambit	贝洛弃兵	人名
+Bellon Gambit	贝隆弃兵	人名
+Belyavsky Gambit	别利亚夫斯基弃兵	人名
+Belyavsky Line	别利亚夫斯基着法	人名
+Benelux Variation	比荷卢变例	地名
+Benima Defense	贝尼马防御	人名
+Benjamin Defense	本杰明防御	人名
+Benko Attack	本柯攻击	人名
+Benoni	别诺尼	术语
+Benoni Beefeater Pterodactyl	别诺尼卫兵翼手龙	意译
+Benoni Gambit	别诺尼弃兵	术语
+Benoni Gambit Accepted	别诺尼弃兵接受	术语
+Benoni Pteranodon	别诺尼无齿翼龙	术语
+Benoni Pterodactyl	别诺尼翼手龙	术语
+Benoni Quetzalcoatlus	别诺尼风神翼龙	术语
+Benoni Variation	别诺尼变例	术语
+Benoni-Indian Defense	别诺尼-印度防御	术语
+Benoni-Staunton Gambit	别诺尼-斯汤顿弃兵	术语
+Berg Variation	贝格变例	人名
+Berger Variation	贝格尔变例	人名
+Berlin Gambit	柏林弃兵	地名
+Berlin Variation	柏林变例	地名
+Berlin Wall	柏林墙	地名
+Berlin Wall Defense	柏林墙防御	地名
+Bernard Defense	伯纳德防御	人名
+Bernstein Defense	伯恩斯坦防御	人名
+Bernstein Variation	伯恩斯坦变例	人名
+Bertin Gambit	贝尔坦弃兵	人名
+Beverwijk Variation	贝弗韦克变例	地名
+Beyer Gambit	拜尔弃兵	人名
+Bf5 Line	Bf5 着法	着法
+Bg4 Line	Bg4 着法	着法
+Bielefelder Gambit	比勒费尔德弃兵	地名
+Big Center Variation	大中心变例	直译
+Big Clamp Formation	大钳制阵型	意译
+Bilguer Variation	比尔格尔变例	人名
+Billinger Gambit	比林格弃兵	人名
+Billockus-Johansen Gambit	比洛库斯-约翰森弃兵	人名
+Bird Gambit	伯德弃兵	人名
+Bird Invitation	伯德邀请	人名
+Bird Variation	伯德变例	人名
+Bird's Attack	伯德攻击	人名
+Bird's Defense Deferred	延迟伯德防御	人名
+Birmingham Gambit	伯明翰弃兵	地名
+Bishop Attack	象攻击	术语
+Bishop Check Line	象将军着法	术语
+Bishop Sacrifice	象弃子	术语
+Bishop Sacrifice Line	象弃子着法	术语
+Blachly Gambit	布拉奇利弃兵	人名
+Black Mustang Defense	黑野马防御	意译
+Blackburne Attack	布莱克本攻击	人名
+Blackburne Defense	布莱克本防御	人名
+Blackburne Gambit	布莱克本弃兵	人名
+Blackburne Variation	布莱克本变例	人名
+Blackburne-Kloosterboer Gambit	布莱克本-克洛斯特布尔弃兵	人名
+Blackburne-Kostić Gambit	布莱克本-科斯季奇弃兵	人名
+Blackmar Gambit	布莱克马尔弃兵	人名
+Blackmar's Second Gambit	布莱克马尔第二弃兵	术语
+Blackmar-Diemer Gambit Deferred	延迟布莱克马尔-迪默弃兵	人名
+Bladel Variation	布拉德尔变例	人名
+Blake Variation	布莱克变例	人名
+Bled Attack	布莱德攻击	地名
+Bled Variation	布莱德变例	地名
+Bledow Countergambit	布莱多反弃兵	人名
+Bledow Variation	布莱多变例	人名
+Blockade Line	封锁着法	术语
+Blumenfeld Attack	布卢门菲尔德攻击	人名
+Blumenfeld Variation	布卢门菲尔德变例	人名
+Bobotsov-Korchnoi-Petrosian Variation	博博佐夫-科尔奇诺伊-彼得罗相变例	人名
+Boden Variation	博登变例	人名
+Boden-Kieseritzky Gambit	博登-基泽里茨基弃兵	人名
+Boehnke Gambit	伯恩克弃兵	人名
+Bogolubovia	博戈柳博维亚	意译
+Boi Variation	博伊变例	人名
+Boleslavsky Variation	博列斯拉夫斯基变例	人名
+Bonet Gambit	博内特弃兵	人名
+Bonsch-Osmolovsky Variation	邦施-奥斯莫洛夫斯基变例	人名
+Bonsdorf Variation	邦斯多夫变例	人名
+Boor Attack	博尔攻击	人名
+Boren-Svenonius Variation	博伦-斯韦诺尼乌斯变例	人名
+Borg Gambit	博格弃兵	人名
+Borg Variation	博格变例	人名
+Borisenko Variation	鲍里先科变例	人名
+Borisenko-Furman Variation	鲍里先科-富尔曼变例	人名
+Botvinnik Attack	鲍特维尼克攻击	人名
+Botvinnik Defense	鲍特维尼克防御	人名
+Botvinnik System Reversed	反向鲍特维尼克体系	人名
+Botvinnik-Carls Defense	鲍特维尼克-卡尔斯防御	人名
+Bouncing Bishop Variation	弹跳象变例	意译
+Boyce Defense	博伊斯防御	人名
+Bradford Attack Variation	布拉德福德攻击变例	地名
+Bradley Beach Variation	布拉德利海滩变例	地名
+Brandics Gambit	布兰迪奇弃兵	人名
+Braune Variation	布劳内变例	人名
+Bremen-Hort Variation	不来梅-霍尔特变例	地名
+Brentano Defense	布伦塔诺防御	人名
+Brentano Gambit	布伦塔诺弃兵	人名
+Breslau Variation	布雷斯劳变例	地名
+Breyer	布雷耶	人名
+Breyer Defense	布雷耶防御	人名
+Breyer Gambit	布雷耶弃兵	人名
+Brick Variation	砖变例	意译
+Brigg's Trap	布里格陷阱	人名
+Brinckmann Attack	布林克曼攻击	人名
+Brix Variation	布里克斯变例	人名
+Brodsky-Jones Variation	布罗德斯基-琼斯变例	人名
+Brombacher Countergambit	布龙巴赫反弃兵	人名
+Bronstein Attack	布龙斯坦攻击	人名
+Bronstein Defense	布龙斯坦防御	人名
+Bronstein Gambit	布龙斯坦弃兵	人名
+Bronstein-Larsen Variation	布龙斯坦-拉森变例	人名
+Brooklyn Benko Gambit	布鲁克林本柯弃兵	意译
+Brooklyn Retreat Defense	布鲁克林退却防御	意译
+Brooklyn Variation	布鲁克林变例	地名
+Browne Attack	布朗攻击	人名
+Browne Variation	布朗变例	人名
+Brussels Gambit	布鲁塞尔弃兵	地名
+Bryan Countergambit	布赖恩反弃兵	人名
+Buckley Attack	巴克利攻击	人名
+Budapest Gambit	布达佩斯弃兵	地名
+Buenos Aires Variation	布宜诺斯艾利斯变例	地名
+Buerger Variation	伯格尔变例	人名
+Bugayev Advance Variation	布加耶夫前进变例	人名
+Bugayev Attack	布加耶夫攻击	人名
+Bulgarian Variation	保加利亚变例	地名
+Bulla Attack	布拉攻击	人名
+Burgess Line	伯吉斯着法	人名
+Burille Variation	布里尔变例	人名
+Burk Gambit	伯克弃兵	人名
+Burn Variation	伯恩变例	人名
+Busch-Gass Gambit	布施-加斯弃兵	人名
+Byrne Defense	伯恩防御	人名
+Byrne Variation	伯恩变例	人名
+Bücker Gambit	比克尔弃兵	人名
+Bücker Variation	比克尔变例	人名
+Calabrese Countergambit	卡拉布雷斯反弃兵	人名
+Cambridge Gambit	剑桥弃兵	地名
+Campomanes Attack	坎波马内斯攻击	人名
+Canal Attack	卡纳尔攻击	人名
+Canal Variation	卡纳尔变例	人名
+Cannstatter Variation	坎施塔特变例	地名
+Capablanca Line	卡帕布兰卡着法	人名
+Capablanca System	卡帕布兰卡体系	人名
+Carls-Bremen System	卡尔斯-不来梅体系	人名
+Carlsbad Line	卡尔斯巴德着法	地名
+Carlsen Variation	卡尔森变例	人名
+Carlson Gambit	卡尔森弃兵	人名
+Caro Gambit	卡罗弃兵	人名
+Caro Variation	卡罗变例	人名
+Caro-Kann Defensive System	卡罗-康防守体系	人名
+Carrera Gambit	卡雷拉弃兵	人名
+Castling Line	易位着法	术语
+Catalan Defense	加泰罗尼亚防御	术语
+Catalan Defense Accepted	加泰罗尼亚防御接受	术语
+Catalan Formation	加泰罗尼亚阵型	术语
+Celadon Variation	青瓷变例	意译
+Center Attack	中心攻击	术语
+Center Formation	中心阵型	术语
+Center Gambit	中心弃兵	术语
+Center Holding Variation	中心保持变例	术语
+Center Variation	中心变例	术语
+Central	中心	术语
+Central Break	中心突破	术语
+Central Countergambit	中心反弃兵	术语
+Central Exchange	中心兑换	术语
+Central Storming Variation	中心强攻变例	术语
+Chabanon Gambit	沙巴农弃兵	人名
+Chameleon Variation	变色龙变例	意译
+Chandler Gambit	钱德勒弃兵	人名
+Chandler Variation	钱德勒变例	人名
+Charousek Gambit	哈鲁塞克弃兵	人名
+Charousek Gambit Accepted	哈鲁塞克弃兵接受	人名
+Charousek Variation	哈鲁塞克变例	人名
+Chebanenko Variation	切巴年科变例	人名
+Check Variation	将军变例	术语
+Chekhover Variation	切霍韦尔变例	人名
+Chelyabinsk Variation	车里雅宾斯克变例	地名
+Chenoboskion Variation	切诺博斯基翁变例	地名
+Chicago Defense	芝加哥防御	地名
+Chigorin	奇戈林	人名
+Chigorin Gambit	奇戈林弃兵	人名
+Chigorin Line	奇戈林着法	人名
+Chigorin Plan	奇戈林计划	术语
+Chigorin's Attack	奇戈林攻击	人名
+Chinese Dragon	中国龙式	术语
+Chinese Gambit	中国弃兵	地名
+Chinese Variation	中国变例	地名
+Chiodini Gambit	基奥迪尼弃兵	人名
+Chistyakov Defense	奇斯佳科夫防御	人名
+Christensen Gambit	克里斯滕森弃兵	人名
+Christiansen's Dream	克里斯蒂安森之梦	意译
+Ciesielski Variation	切谢尔斯基变例	人名
+Clam Gambit	蛤蜊弃兵	意译
+Clam Variation	蛤蜊变例	意译
+Classical Defense Deferred	延迟古典防御	术语
+Classical Fianchetto	古典侧翼出象	术语
+Classical Formation	古典阵型	术语
+Classical Line	古典着法	术语
+Classical Main Line	古典主线	术语
+Classical Tarrasch Gambit	古典塔拉施弃兵	术语
+Closed Berlin Defense	封闭柏林防御	术语
+Closed Bernstein Variation	封闭伯恩斯坦变例	术语
+Closed Line	封闭着法	术语
+Closed Showalter Variation	封闭肖沃尔特变例	术语
+Closed System	封闭体系	术语
+Closed Wolf Variation	封闭沃尔夫变例	术语
+Cobra Variation	眼镜蛇变例	意译
+Coca-Cola Gambit	可口可乐弃兵	意译
+Cochrane Gambit	科克伦弃兵	人名
+Cochrane Variation	科克伦变例	人名
+Cochrane-Anderssen Variation	科克伦-安德森变例	人名
+Cochrane-Shumov Defense	科克伦-舒莫夫防御	人名
+Coles Sicilian Gambit	科尔斯西西里弃兵	术语
+Collijn Variation	科林变例	人名
+Colman Variation	科尔曼变例	人名
+Cologne Gambit	科隆弃兵	地名
+Colorado Countergambit	科罗拉多反弃兵	地名
+Colorado Countergambit Accepted	科罗拉多反弃兵接受	地名
+Compromised Defense	妥协防御	意译
+Cook Variation	库克变例	人名
+Copenhagen Defense	哥本哈根防御	地名
+Cordel Gambit	科德尔弃兵	人名
+Cordel Line	科德尔着法	人名
+Cordel Variation	科德尔变例	人名
+Corkscrew Countergambit	螺旋反弃兵	意译
+Corkscrew Gambit	螺旋弃兵	意译
+Cormorant Gambit	鸬鹚弃兵	意译
+Correspondence Refutation	通讯反驳	术语
+Cortlever Gambit	科尔特莱弗弃兵	人名
+Costa's Line	科斯塔着法	人名
+Cotter Gambit	科特弃兵	人名
+Counterthrust Variation	反冲变例	意译
+Cozio Attack	科齐奥攻击	人名
+Cozio Defense	科齐奥防御	人名
+Cozio Variation	科齐奥变例	人名
+Crab Variation	蟹变例	意译
+Cracow Variation	克拉科夫变例	地名
+Crocodile Variation	鳄鱼变例	意译
+Cunningham Defense	坎宁安防御	人名
+Czech Benoni Defense	捷克别诺尼防御	术语
+Czech Variation	捷克变例	地名
+Czech-Indian	捷克-印度	地名
+Czerniak Attack	切尔尼亚克攻击	人名
+Czerniak Defense	切尔尼亚克防御	人名
+Czerniak Line	切尔尼亚克着法	人名
+Czerniak Variation	切尔尼亚克变例	人名
+Damhaug Gambit	达姆豪格弃兵	人名
+Damiano Defense	达米亚诺防御	人名
+Damiano Gambit	达米亚诺弃兵	人名
+Damiano Variation	达米亚诺变例	人名
+Danish Variation	丹麦变例	地名
+De Bruycker Defense	德布鲁克防御	人名
+de Riviere Defense	德里维埃防御	人名
+de Riviere Variation	德里维埃变例	人名
+de Smet Gambit	德斯梅特弃兵	人名
+Debrecen Defense	德布勒森防御	地名
+Declined Variation	拒绝变例	术语
+Deferred Fianchetto	延迟侧翼出象	术语
+Deferred Variation	延迟变例	术语
+Dekker Gambit	德克尔弃兵	人名
+del Rio Attack	德尔里奥攻击	人名
+del Rio Variation	德尔里奥变例	人名
+Delayed .. Nc6	延迟…Nc6	着法
+Delayed Alapin Variation	延迟阿列平变例	术语
+Delayed Bishop Sacrifice	延迟象弃子	术语
+Delayed Castling Line	延迟易位着法	术语
+Delayed Exchange	延迟兑换	术语
+Delayed Exchange Variation	延迟兑换变例	术语
+Delayed Fianchetto	延迟侧翼出象	术语
+Delayed Keres Attack	延迟凯列斯攻击	术语
+Delmar Variation	德尔马变例	人名
+Deutz Gambit	多伊茨弃兵	地名
+Development Variation	出子变例	术语
+Devin Gambit	德文弃兵	人名
+Diemer Counterattack	迪默反击	人名
+Diemer Gambit	迪默弃兵	人名
+Diemer-Duhm Gambit	迪默-杜姆弃兵	人名
+Diemer-Duhm Gambit Accepted	迪默-杜姆弃兵接受	人名
+Diemer-Rosenberg Attack	迪默-罗森贝格攻击	人名
+Diepstraten Countergambit	迪普斯特拉滕反弃兵	人名
+Dilworth Gambit	迪尔沃思弃兵	人名
+Dilworth Variation	迪尔沃思变例	人名
+Dinic Gambit	迪尼奇弃兵	人名
+Dlugy Variation	德卢吉变例	人名
+Dodo Variation	渡渡鸟变例	意译
+Donner Defense	唐纳防御	人名
+Donner Line	唐纳着法	人名
+Dorfman Gambit	多尔夫曼弃兵	人名
+Double Duck Formation	双鸭阵型	意译
+Double Fianchetto	双侧翼出象	术语
+Double Fianchetto Attack	双侧翼出象攻击	术语
+Double Gambit	双弃兵	术语
+Double Gambit Accepted	双弃兵接受	术语
+Double Grob	双格罗布	术语
+Double Muzio Gambit	双穆齐奥弃兵	术语
+Double Pawn Sacrifice	双兵弃子	术语
+Double Spanish	双西班牙	术语
+Double-Dutch Gambit	双荷兰弃兵	术语
+Dougherty Gambit	多尔蒂弃兵	人名
+Dr. Olland Variation	奥兰德博士变例	人名
+Dragon Formation	龙式阵型	术语
+Dragon Transfer	龙式转移	术语
+Drazic Variation	德拉齐奇变例	人名
+Dreyev Defense	德列耶夫防御	人名
+Drill Variation	演练变例	意译
+Drunken Cavalry Variation	醉骑兵变例	意译
+Drunken Knight Variation	醉马变例	意译
+Dubois Réti Defense	杜布瓦列蒂防御	术语
+Dubois Variation	杜布瓦变例	人名
+Dubov Italian	杜博夫意大利	术语
+Dubov Tarrasch	杜博夫塔拉施	术语
+Duchamp Variation	杜尚变例	人名
+Dudweiler Gambit	杜德韦勒弃兵	地名
+Dufresne Defense	迪弗雷纳防御	人名
+Dunst-Perrenet Gambit	邓斯特-佩雷内弃兵	人名
+Dunworthy Variation	邓沃西变例	人名
+Duras Variation	杜拉斯变例	人名
+Durkin Gambit	德金弃兵	人名
+Dutch System	荷兰体系	术语
+Dutch Variation	荷兰变例	术语
+Duthilleul Gambit	迪蒂耶尔弃兵	人名
+Duz-Khotimirsky Variation	杜兹-霍季米尔斯基变例	人名
+Dyckhoff Variation	迪克霍夫变例	人名
+Dynamic Attack	动态攻击	术语
+Dzindzi-Indian Defense	津济-印度防御	人名
+Döry Indian	多里印度	术语
+Düsseldorf Gambit	杜塞尔多夫弃兵	地名
+Early b3	早期 b3	着法
+Early Deviations	早期偏离	术语
+Eastbourne Gambit	伊斯特本弃兵	地名
+Eastern	东方	术语
+Edge Variation	边缘变例	直译
+Edinburgh Variation	爱丁堡变例	地名
+Eifel Gambit	艾费尔弃兵	地名
+Eingorn Variation	艾因戈尔恩变例	人名
+Eisenberg Variation	艾森贝格变例	人名
+Eisinger Variation	艾辛格变例	人名
+Ekolu Variation	埃科卢变例	人名
+Ekstrom Variation	埃克斯特伦变例	人名
+El Columpio Defense	秋千防御	意译
+El Columpio Gambit	秋千弃兵	意译
+Elbert Countergambit	埃尔伯特反弃兵	人名
+Elbow Variation	肘变例	意译
+Eliskases Variation	埃利斯卡塞斯变例	人名
+Ellis Gambit	埃利斯弃兵	人名
+Endgame Offer	残局献子	术语
+Endgame Variation	残局变例	术语
+English Hybrid	英国式混合	术语
+English Rat	英国式老鼠	意译
+English Variation	英国式变例	术语
+Erben Gambit	埃尔本弃兵	人名
+Erbenheimer Gambit	埃尔本海姆弃兵	地名
+Euwe Attack	尤伟攻击	人名
+Euwe Defense	尤伟防御	人名
+Euwe Variation	尤伟变例	人名
+Euwe-Keres Line	尤伟-凯列斯着法	人名
+Evans Gambit Accepted	埃文斯弃兵接受	人名
+Everglades Variation	大沼泽变例	意译
+Exchange	兑换	术语
+Exchange Line	兑换着法	术语
+Extended Bishop Swap	延伸交换象	术语
+Fajarowicz Defense	法亚罗维奇防御	人名
+Falkbeer Countergambit Accepted	法尔克贝尔反弃兵接受	人名
+Falkbeer Variation	法尔克贝尔变例	人名
+Farago Defense	法拉戈防御	人名
+Fazekas Gambit	法泽卡斯弃兵	人名
+Fegatello Attack	费加泰洛攻击	意译
+Felbecker Gambit	费尔贝克弃兵	人名
+Ferenc Gambit	费伦茨弃兵	人名
+Fianchetto	侧翼出象	术语
+Fianchetto Attack	侧翼出象攻击	术语
+Fianchetto Defense Deferred	延迟侧翼出象防御	术语
+Fianchetto Gambit	侧翼出象弃兵	术语
+Finegold Defense	法恩戈尔德防御	人名
+Fingerslip Variation	手滑变例	意译
+Finnish Variation	芬兰变例	地名
+First Jaenisch Variation	第一耶尼施变例	术语
+Fischer Defense	菲舍尔防御	人名
+Fischer Variation	菲舍尔变例	人名
+Fishing Pole Variation	钓鱼竿变例	意译
+Flank Variation	侧翼变例	术语
+Flexible Defense	灵活防御	术语
+Flexible Formation	灵活阵型	术语
+Flexible Line	灵活着法	术语
+Flohr Defense	弗洛尔防御	人名
+Flohr Line	弗洛尔着法	人名
+Flohr System	弗洛尔体系	人名
+Flohr Variation	弗洛尔变例	人名
+Flohr-Mikenas-Carls Variation	弗洛尔-米克纳斯-卡尔斯变例	人名
+Florentine Gambit	佛罗伦萨弃兵	地名
+Fluid Attack	流动攻击	术语
+Foltys Variation	福尔蒂斯变例	人名
+Foltys-Leonhardt Variation	福尔蒂斯-莱昂哈特变例	人名
+Fontaine Countergambit	方丹反弃兵	人名
+Fool's Mate	愚人将杀	术语
+Forcing Line	强制着法	术语
+Forgacs Variation	福尔加奇变例	人名
+Forgotten Variation	被遗忘变例	意译
+Fort Knox Variation	诺克斯堡变例	意译
+Four Knights System	四马体系	术语
+Four Pawns Gambit	四兵弃兵	术语
+Franco-Hiva Gambit	法兰西-希瓦弃兵	术语
+Franco-Hiva Gambit Accepted	法兰西-希瓦弃兵接受	术语
+Franco-Nimzowitsch Variation	法兰西-尼姆佐维奇变例	术语
+Franco-Sicilian Defense	法兰西-西西里防御	术语
+Franco-Sicilian Hybrid	法兰西-西西里混合	术语
+Franco-Sicilian Variation	法兰西-西西里变例	术语
+Frankenstein-Dracula Variation	弗兰肯斯坦-德古拉变例	人名
+Frankfurt Variation	法兰克福变例	地名
+Fraser Attack	弗雷泽攻击	人名
+Fraser Defense	弗雷泽防御	人名
+Fraser Variation	弗雷泽变例	人名
+Fraser-Minckwitz Defense	弗雷泽-明克维茨防御	人名
+Fraser-Mortimer Attack	弗雷泽-莫蒂默攻击	人名
+Frederico Variation	弗雷德里科变例	人名
+French Attack	法兰西攻击	术语
+French Benoni	法兰西别诺尼	术语
+French Connection	法兰西联系	术语
+French Variation	法兰西变例	术语
+Frenkel Gambit	弗伦克尔弃兵	人名
+Fricke Gambit	弗里克弃兵	人名
+Friess Attack	弗里斯攻击	人名
+Fritz	弗里茨	人名
+Fritz Attack	弗里茨攻击	人名
+Fritz Gambit	弗里茨弃兵	人名
+Fritz Variation	弗里茨变例	人名
+From's Defense	弗罗姆防御	人名
+From's Gambit	弗罗姆弃兵	人名
+Full Line	全着法	直译
+Full Symmetry	全对称	术语
+Full Symmetry Line	全对称着法	术语
+Fuller Gambit	富勒弃兵	人名
+Fully Accepted Variation	完全接受变例	直译
+Furman Variation	富尔曼变例	人名
+Fyfe Gambit	法伊夫弃兵	人名
+Gaga Gambit	加加弃兵	人名
+Gajewski Gambit	加耶夫斯基弃兵	人名
+Gambit Line	弃兵着法	术语
+Gary Gambit	加里弃兵	人名
+Gaw-Paw Variation	瞪眼变例	意译
+Gedult Attack	格杜尔特攻击	人名
+Gedult Defense	格杜尔特防御	人名
+Gedult Gambit	格杜尔特弃兵	人名
+Geller Defense	盖列尔防御	人名
+Geller Gambit	盖列尔弃兵	人名
+Geller Line	盖列尔着法	人名
+Geller Variation	盖列尔变例	人名
+Geller's System	盖列尔体系	人名
+Gent Gambit	根特弃兵	地名
+German Defense	德国防御	地名
+Geschev Gambit	格舍夫弃兵	人名
+Ghulam-Kassim Gambit	古拉姆-卡西姆弃兵	人名
+Ghulam-Kassim Variation	古拉姆-卡西姆变例	人名
+Gianutio Countergambit	贾努蒂奥反弃兵	人名
+Gianutio Gambit	贾努蒂奥弃兵	人名
+Gibbins-Weidenhagen Gambit	吉宾斯-魏登哈根弃兵	人名
+Gibbins-Weidenhagen Gambit Accepted	吉宾斯-魏登哈根弃兵接受	人名
+Gibbon Gambit	长臂猿弃兵	意译
+Ginsberg Gambit	金斯伯格弃兵	人名
+Gipslis Variation	吉普斯利斯变例	人名
+Giraffe Attack	长颈鹿攻击	意译
+Gladbacher Gambit	格拉德巴赫弃兵	地名
+Gledhill Attack	格莱德希尔攻击	人名
+Glek Defense	格列克防御	人名
+Glek System	格列克体系	人名
+Gligoric Variation	格利戈里奇变例	人名
+Gligoric-Taimanov System	格利戈里奇-泰曼诺夫体系	人名
+Gloria Variation	格洛丽亚变例	人名
+Godes Variation	戈德斯变例	人名
+Godiva Variation	戈黛娃变例	人名
+Goglidze Attack	戈格利泽攻击	人名
+Goldman Variation	戈德曼变例	人名
+Gossip Variation	闲话变例	意译
+Goteborg System	哥德堡体系	地名
+Goteborg Variation	哥德堡变例	地名
+Gottschall Variation	戈特沙尔变例	人名
+Grand Prix Attack	大奖赛攻击	术语
+Grand Prix Pterodactyl	大奖赛翼手龙	意译
+Graz Attack	格拉茨攻击	地名
+Graz Variation	格拉茨变例	地名
+Great Snake Variation	大蛇变例	意译
+Greco Variation	格雷科变例	人名
+Greco's Attack	格雷科攻击	人名
+Grigorian Variation	格里戈良变例	人名
+Grigoriev Variation	格里戈里耶夫变例	人名
+Grimm Attack	格里姆攻击	人名
+Grinberg Gambit	格林贝格弃兵	人名
+Grob Attack	格罗布攻击	人名
+Grob Gambit	格罗布弃兵	人名
+Grob Gambit Declined	格罗布弃兵拒绝	人名
+Grob Variation	格罗布变例	人名
+Gruber Variation	格鲁伯变例	人名
+Grünfeld Formation	格林菲尔德阵型	人名
+Grünfeld Gambit	格林菲尔德弃兵	人名
+Grünfeld Gambit Accepted	格林菲尔德弃兵接受	人名
+Grünfeld Variation	格林菲尔德变例	人名
+Guatemala Defense	危地马拉防御	地名
+Gubinsky-Melts Defense	古宾斯基-梅尔茨防御	人名
+Gufeld Gambit	古费尔德弃兵	人名
+Guimard Defense	吉马尔防御	人名
+Gunderam Attack	贡德拉姆攻击	人名
+Gunderam Gambit	贡德拉姆弃兵	人名
+Gunsberg Counterattack	冈斯伯格反击	人名
+Gunsberg Defense	冈斯伯格防御	人名
+Gunsberg Variation	冈斯伯格变例	人名
+Gurevich System	古列维奇体系	人名
+Gurgenidze Counterattack	古尔格尼泽反击	人名
+Gurgenidze Defense	古尔格尼泽防御	人名
+Gurgenidze System	古尔格尼泽体系	人名
+Gurgenidze Variation	古尔格尼泽变例	人名
+Gusev Countergambit	古谢夫反弃兵	人名
+Göring Attack	戈林攻击	人名
+Göring Gambit	戈林弃兵	人名
+Göring Gambit Declined	戈林弃兵拒绝	人名
+Göring Variation	戈林变例	人名
+h6	h6	着法
+Haag Gambit	海牙弃兵	地名
+Haberditz Variation	哈贝迪茨变例	人名
+Haiti Variation	海地变例	地名
+Halasz Gambit	哈拉斯弃兵	人名
+Halasz-McDonnell Gambit	哈拉斯-麦克唐奈弃兵	人名
+Hall Variation	霍尔变例	人名
+Halloween Attack	万圣节攻击	意译
+Hammer Gambit	铁锤弃兵	意译
+Hammerschlag	哈默施拉格	人名
+Hamppe-Allgaier Gambit	汉佩-阿尔盖尔弃兵	人名
+Hamppe-Meitner Variation	汉佩-迈特纳变例	人名
+Hamppe-Muzio	汉佩-穆齐奥	人名
+Hamppe-Muzio Gambit	汉佩-穆齐奥弃兵	人名
+Hanham	汉纳姆	人名
+Hanneken Variation	汉内肯变例	人名
+Hanstein Gambit	汉斯坦弃兵	人名
+Harding Countergambit	哈丁反弃兵	人名
+Harding Gambit	哈丁弃兵	人名
+Harding Variation	哈丁变例	人名
+Harksen Gambit	哈克森弃兵	人名
+Harmonist	和声	意译
+Hartlaub Gambit Accepted	哈特劳布弃兵接受	人名
+Hartlaub Gambit Declined	哈特劳布弃兵拒绝	人名
+Hartlaub-Charlick Gambit	哈特劳布-查利克弃兵	人名
+Hastings Defense	黑斯廷斯防御	地名
+Hastings Variation	黑斯廷斯变例	地名
+Hawk Variation	鹰变例	意译
+Haxo Gambit	阿克索弃兵	人名
+Hecht-Reefschläger Variation	赫克特-雷夫施莱格变例	人名
+Hector Gambit	赫克托弃兵	人名
+Hector Variation	赫克托变例	人名
+Hedgehog Variation	刺猬变例	意译
+Heidenfeld Variation	海登费尔德变例	人名
+Hein Countergambit	海因反弃兵	人名
+Hein Variation	海因变例	人名
+Heinola-Deppe Gambit	海诺拉-德佩弃兵	人名
+Hekili-Loa Gambit	赫基利-洛阿弃兵	人名
+Henneberger Variation	亨内贝格尔变例	人名
+Heral Variation	赫拉尔变例	人名
+Herford Gambit	黑尔福德弃兵	地名
+Hergert Gambit	赫尔格特弃兵	人名
+Herrstrom Gambit	赫斯特伦弃兵	人名
+Herzog Defense	赫尔佐格防御	人名
+Hevendehl Gambit	赫文德尔弃兵	人名
+Heyde Variation	海德变例	人名
+Hicken Variation	希肯变例	人名
+Hickmann Gambit	希克曼弃兵	人名
+Hillbilly Attack	乡巴佬攻击	意译
+Hinrichsen Gambit	欣里希森弃兵	人名
+Hippopotamus Attack	河马攻击	意译
+Hirschbach Variation	希尔施巴赫变例	人名
+Hjørring Countergambit	约灵反弃兵	地名
+Hobbs Gambit	霍布斯弃兵	人名
+Hobbs-Zilbermints Gambit	霍布斯-齐尔伯明茨弃兵	人名
+Hoffmann Gambit	霍夫曼弃兵	人名
+Holloway Defense	霍洛韦防御	人名
+Hollywood Variation	好莱坞变例	地名
+Holwell Defense	霍尔韦尔防御	人名
+Holzhausen Attack	霍尔茨豪森攻击	人名
+Hopton Attack	霍普顿攻击	人名
+Hornung Gambit	霍农弃兵	人名
+Horny Defense	好色防御	意译
+Horsefly Defense	虻防御	意译
+Horsefly Gambit	虻弃兵	意译
+Hort-Antoshin System	霍尔特-安东申体系	人名
+Horwitz Attack	霍维茨攻击	人名
+Horwitz Gambit	霍维茨弃兵	人名
+Howell Attack	豪厄尔攻击	人名
+Hromádka System	赫罗马德卡体系	人名
+Hromádka Variation	赫罗马德卡变例	人名
+Huisl Variation	胡伊斯尔变例	人名
+Hulsemann Gambit	胡尔斯曼弃兵	人名
+Hungarian Attack	匈牙利攻击	地名
+Hungarian Defense	匈牙利防御	地名
+Hungarian Dragon	匈牙利龙式	术语
+Hungarian Gambit	匈牙利弃兵	地名
+Hungarian Variation	匈牙利变例	地名
+Hunt Variation	亨特变例	人名
+Hurst Attack	赫斯特攻击	人名
+Hyperaccelerated Dragon	超加速龙式	术语
+Hyperaccelerated Pterodactyl	超加速翼手龙	意译
+Hübner Variation	许布纳变例	人名
+Hübsch Gambit	许布施弃兵	人名
+Icelandic Defense	冰岛防御	地名
+Icelandic-Palme Gambit	冰岛-帕尔梅弃兵	地名
+Ilundain Variation	伊伦达因变例	地名
+Ilyin-Zhenevsky Variation	伊林中-热涅夫斯基变例	人名
+Immediate Fianchetto	立即侧翼出象	术语
+Improved Steinitz Defense	改进斯坦尼茨防御	术语
+Indian Variation	印度变例	术语
+Inner Doll Defense	内玩偶防御	意译
+Intermezzo Line	中间着着法	术语
+Intermezzo Variation	中间着变例	术语
+Inverted Hanham	倒置汉纳姆	术语
+Italian Four Knights Variation	意大利四马变例	术语
+Italian Variation	意大利变例	术语
+Ivanchuk Defense	伊万丘克防御	人名
+Ivanchuk Line	伊万丘克着法	人名
+Ivanov Variation	伊万诺夫变例	人名
+Ivkov Variation	伊夫科夫变例	人名
+Jadoul Variation	雅杜尔变例	人名
+Jaenisch Counterattack	耶尼施反击	人名
+Jaenisch Gambit	耶尼施弃兵	人名
+Jaenisch Gambit Accepted	耶尼施弃兵接受	人名
+Jaenisch Gambit Deferred	延迟耶尼施弃兵	人名
+Jaenisch Variation	耶尼施变例	人名
+Jaffe Gambit	贾菲弃兵	人名
+Jaffe Variation	贾菲变例	人名
+Jalalabad Variation	贾拉拉巴德变例	地名
+Janowski Defense	亚诺夫斯基防御	人名
+Janowski-Larsen Variation	亚诺夫斯基-拉森变例	人名
+Janzen-Korchnoi Gambit	扬岑-科尔奇诺伊弃兵	人名
+Jendrossek Gambit	延德罗塞克弃兵	人名
+Jerome Gambit	杰罗姆弃兵	人名
+Johner Defense	约纳防御	人名
+Junge Variation	容格变例	人名
+Kahiko-Hula Gambit	卡希科-呼拉弃兵	意译
+Kaidanov Gambit	凯达诺夫弃兵	人名
+Kalashnikov Variation	卡拉什尼科夫变例	人名
+Kan Formation	坎阵型	人名
+Kantscher Line	坎切尔着法	人名
+Karklins-Martinovsky Variation	卡克林斯-马丁诺夫斯基变例	人名
+Karniewski Variation	卡尔涅夫斯基变例	人名
+Karpov Gambit	卡尔波夫弃兵	人名
+Karpov System	卡尔波夫体系	人名
+Kasparov Attack	卡斯帕罗夫攻击	人名
+Kasparov Variation	卡斯帕罗夫变例	人名
+Kasparov-Vaganian Gambit	卡斯帕罗夫-瓦加尼扬弃兵	人名
+Katalimov Variation	卡塔利莫夫变例	人名
+Kaufmann Attack	考夫曼攻击	人名
+Kaufmann Variation	考夫曼变例	人名
+Kaulich Defense	考利希防御	人名
+Kavalek Defense	卡瓦莱克防御	人名
+Kazakh Variation	哈萨克变例	地名
+Kecskemet Variation	凯奇凯梅特变例	地名
+Keene Defense	基恩防御	人名
+Keene's Defense	基恩防御	人名
+Keidansky Gambit	凯丹斯基弃兵	人名
+Keidansky Variation	凯丹斯基变例	人名
+Keoni-Hiva Gambit	凯奥尼-希瓦弃兵	人名
+Keres Gambit	凯列斯弃兵	人名
+Keres-Parma System	凯列斯-帕尔马体系	人名
+Kevitz Gambit	凯维茨弃兵	人名
+Khan Gambit	汗弃兵	人名
+Kharlov-Kramnik Line	哈尔洛夫-克拉姆尼克着法	人名
+Kholmov Gambit	霍尔莫夫弃兵	人名
+Kholmov System	霍尔莫夫体系	人名
+Kholmov Variation	霍尔莫夫变例	人名
+Kiddie Countergambit	小孩反弃兵	意译
+Kiel Variation	基尔变例	地名
+Kieseritzky	基泽里茨基	人名
+Kieseritzky System	基泽里茨基体系	人名
+Kieseritzky Variation	基泽里茨基变例	人名
+King David's Opening	大卫王开局	人名
+King March Line	王行军着法	术语
+King Pterodactyl	王翼手龙	术语
+King Walk Variation	王行走变例	术语
+King's Bishop Variation	王翼象变例	术语
+King's English	王翼英国式	术语
+King's English Variation	王翼英国式变例	术语
+King's Gambit Reversed	反向王翼弃兵	术语
+King's Head Opening	王头开局	意译
+King's Indian Formation	古印度阵型	术语
+King's Indian System	古印度体系	术语
+King's Indian Variation	古印度变例	术语
+King's Knight Variation	王翼马变例	术语
+King's Knight's Gambit	王翼马弃兵	术语
+Kingfisher Gambit	翠鸟弃兵	意译
+Kingside Fianchetto	王翼侧翼出象	术语
+Kingside Move Order	王翼着法顺序	术语
+Kingside Variation	王翼变例	术语
+Kitchener Folly	基奇纳愚行	地名
+Klein Variation	克莱因变例	人名
+Kling and Horwitz Counterattack	克林和霍维茨反击	人名
+Kloosterboer Gambit	克洛斯特布尔弃兵	人名
+Kloss Attack	克洛斯攻击	人名
+Kloss Gambit	克洛斯弃兵	人名
+Kluever Gambit	克吕弗弃兵	人名
+Kmoch Variation	克莫赫变例	人名
+Knight Attack	马攻击	术语
+Knight Defense	马防御	术语
+Knight Sacrifice Line	马弃子着法	术语
+Knight Variation	马变例	术语
+Knight's Tour Variation	马巡游变例	意译
+Knights Variation	马变例	术语
+Knorre Variation	克诺雷变例	人名
+Koch Variation	科赫变例	人名
+Kolisch Defense	科利施防御	人名
+Kondratiyev Variation	孔德拉季耶夫变例	人名
+Konikowski Gambit	科尼科夫斯基弃兵	人名
+Konstantinopolsky	康斯坦丁诺波尔斯基	人名
+Koola-Koola Variation	库拉-库拉变例	人名
+Koomen Variation	科门变例	人名
+Kopec System	科佩奇体系	人名
+Korchnoi Attack	科尔奇诺伊攻击	人名
+Korchnoi Defense	科尔奇诺伊防御	人名
+Korchnoi Gambit	科尔奇诺伊弃兵	人名
+Korchnoi Line	科尔奇诺伊着法	人名
+Korchnoi Variation	科尔奇诺伊变例	人名
+Kostić Defense	科斯季奇防御	人名
+Kotov Gambit	科托夫弃兵	人名
+Kotov Variation	科托夫变例	人名
+Kozul Gambit	科祖尔弃兵	人名
+Kramer Variation	克雷默变例	人名
+Kramnik Variation	克拉姆尼克变例	人名
+Kramnik's Line	克拉姆尼克着法	人名
+Kramnik-Shirov Counterattack	克拉姆尼克-希洛夫反击	人名
+Krause Attack	克劳泽攻击	人名
+Krause Gambit	克劳泽弃兵	人名
+Krause Variation	克劳泽变例	人名
+Krejcik Gambit	克赖奇克弃兵	人名
+Krejcik Variation	克赖奇克变例	人名
+Krenosz Variation	克雷诺什变例	人名
+Kronberger Variation	克龙贝格变例	人名
+Kudischewitsch Gambit	库迪舍维奇弃兵	人名
+Kunin Double Gambit	库宁双弃兵	人名
+Kupreichik Variation	库普列伊奇克变例	人名
+Kurajica Defense	库拉伊察防御	人名
+Kurajica Variation	库拉伊察变例	人名
+Kurkin Gambit	库尔金弃兵	人名
+Kveinis Variation	克韦尼斯变例	人名
+Kádas Gambit	卡达什弃兵	人名
+l'Hermet Variation	莱尔梅变例	人名
+La Bourdonnais Gambit	拉布尔多内弃兵	人名
+La Bourdonnais Variation	拉布尔多内变例	人名
+La Bourdonnais-Denker Gambit	拉布尔多内-登克尔弃兵	人名
+Labahn Attack	拉班攻击	人名
+Lamb Defense	兰姆防御	人名
+Lanc-Arnold Gambit	兰茨-阿诺德弃兵	人名
+Landau Gambit	兰道弃兵	人名
+Landau Variation	兰道变例	人名
+Lange Gambit	朗格弃兵	人名
+Lange Variation	朗格变例	人名
+Langeheinicke Defense	朗格海尼克防御	人名
+Langheld Gambit	朗格黑尔德弃兵	人名
+Larobok Variation	拉罗博克变例	人名
+Laroche Gambit	拉罗什弃兵	人名
+Laroche Variation	拉罗什变例	人名
+Larsen Defense	拉森防御	人名
+Larsen Variation	拉森变例	人名
+Larsen-Haakert Variation	拉森-哈克特变例	人名
+Lasa Gambit	拉萨弃兵	人名
+Lasker Gambit	拉斯克弃兵	人名
+Lasker Simul Gambit	拉斯克车轮战弃兵	术语
+Lasker Trap	拉斯克陷阱	人名
+Lasker-Dunne Attack	拉斯克-邓恩攻击	人名
+Lazard Gambit	拉扎尔弃兵	人名
+Leko Gambit	列科弃兵	人名
+Lemberger Countergambit	伦贝格尔反弃兵	人名
+Lemberger Gambit	伦贝格尔弃兵	人名
+Leningrad	列宁格勒	地名
+Leonardis Variation	莱昂纳迪斯变例	人名
+Leonhardt Countergambit	莱昂哈特反弃兵	人名
+Leonhardt Defense	莱昂哈特防御	人名
+Leonhardt Gambit	莱昂哈特弃兵	人名
+Leonhardt Variation	莱昂哈特变例	人名
+Lesser Simagin (Spassky)	小西马金（斯帕斯基）	人名
+Levenfish Variation	列文菲什变例	人名
+Levitsky Attack	列维茨基攻击	人名
+Lewis Countergambit	刘易斯反弃兵	人名
+Lewis Gambit	刘易斯弃兵	人名
+Lichtenhein Defense	利希滕海因防御	人名
+Liebig Gambit	利比希弃兵	人名
+Liedmann Gambit	利德曼弃兵	人名
+Lilienthal Variation	利连塔尔变例	人名
+Linares Variation	利纳雷斯变例	地名
+Linksspringer Variation	左跳变例	意译
+Lion Claw Gambit	狮爪弃兵	意译
+Lion's Cave	狮穴	意译
+Lion's Claw	狮爪	意译
+Lion's Jaw	狮颌	意译
+Lipke Variation	利普克变例	人名
+Lipnitsky Attack	利普尼茨基攻击	人名
+Lipnitsky Variation	利普尼茨基变例	人名
+Lisbon Gambit	里斯本弃兵	地名
+Lisitsyn Gambit	利西岑弃兵	人名
+Lisitsyn Gambit Deferred	延迟利西岑弃兵	人名
+Lisitsyn Variation	利西岑变例	人名
+Lithuanian Variation	立陶宛变例	地名
+Lizard Defense	蜥蜴防御	意译
+Ljubojevic Line	柳博耶维奇着法	人名
+Ljubojevic Variation	柳博耶维奇变例	人名
+Lobron System	洛布龙体系	人名
+Lobster Gambit	龙虾弃兵	意译
+Locock Variation	洛科克变例	人名
+Lolli Attack	洛利攻击	人名
+Lolli Gambit	洛利弃兵	人名
+Lolli Variation	洛利变例	人名
+Loman Defense	洛曼防御	人名
+London Defense	伦敦防御	地名
+London Defensive System	伦敦防守体系	地名
+Long Variation	长变例	直译
+Long Whip	长鞭	意译
+Long Whip Defense	长鞭防御	意译
+Lopez Countergambit	洛佩斯反弃兵	人名
+Lopez Defense	洛佩斯防御	人名
+Lopez Gambit	洛佩斯弃兵	人名
+Lopez Variation	洛佩斯变例	人名
+Lopez-Gianutio Countergambit	洛佩斯-贾努蒂奥反弃兵	人名
+Louma Variation	洛马变例	人名
+Lputian Variation	勒普提安变例	人名
+Lucchini Gambit	卢基尼弃兵	人名
+Lucena Variation	卢塞纳变例	人名
+Lundin Variation	伦丁变例	人名
+Lusophobe Variation	恐葡变例	意译
+Luther Line	路德着法	人名
+Lutikov Gambit	卢季科夫弃兵	人名
+Lutikov Variation	卢季科夫变例	人名
+Löhn Gambit	伦弃兵	人名
+Löwenthal Variation	勒文塔尔变例	人名
+Macieja System	马切亚体系	人名
+Mackenzie Variation	麦肯齐变例	人名
+MacLeod Attack	麦克劳德攻击	人名
+MacLeod Defense	麦克劳德防御	人名
+Mad Dog Attack	疯狗攻击	意译
+Maddigan Gambit	马迪根弃兵	人名
+Mafia Defense	黑手党防御	意译
+Magnus Smith Trap	马格努斯·史密斯陷阱	人名
+Makogonov Exchange Variation	马科戈诺夫兑换变例	人名
+Makogonov Variation	马科戈诺夫变例	人名
+Malaniuk Variation	马拉纽克变例	人名
+Malich Gambit	马利希弃兵	人名
+Malkin Variation	马尔金变例	人名
+Maltese Falcon	马耳他猎鹰	意译
+Malvinas Variation	马尔维纳斯变例	地名
+Manhattan Gambit	曼哈顿弃兵	地名
+Manhattan Variation	曼哈顿变例	地名
+Mannheim Variation	曼海姆变例	地名
+Mar del Plata Gambit	马德普拉塔弃兵	地名
+Marco Defense	马尔科防御	人名
+Maric Variation	马里奇变例	人名
+Marienbad Variation	马里恩巴德变例	地名
+Mariotti Gambit	马里奥蒂弃兵	人名
+Marshall Counterattack	马歇尔反击	人名
+Marshall Defense	马歇尔防御	人名
+Marshall Trap	马歇尔陷阱	人名
+Marshall Variation	马歇尔变例	人名
+Martian Gambit	火星人弃兵	意译
+Martinez Variation	马丁内斯变例	人名
+Maróczy Attack	马罗齐攻击	人名
+Maróczy Defense	马罗齐防御	人名
+Maróczy Gambit	马罗齐弃兵	人名
+Maróczy Line	马罗齐着法	人名
+Maróczy Variation	马罗齐变例	人名
+Maróczy-Wallis Variation	马罗齐-沃利斯变例	人名
+Masi Variation	马西变例	人名
+Mason Attack	梅森攻击	人名
+Mason Countergambit	梅森反弃兵	人名
+Mason Variation	梅森变例	人名
+Mason-Keres Gambit	梅森-凯列斯弃兵	人名
+Mason-Showalter Variation	梅森-肖沃尔特变例	人名
+Massachusetts Defense	马萨诸塞防御	地名
+Masur Gambit	马苏尔弃兵	人名
+Matanovic Attack	马塔诺维奇攻击	人名
+Matovinsky Gambit	马托温斯基弃兵	人名
+Matsukevich Gambit	马楚克维奇弃兵	人名
+Matulovic Variation	马图洛维奇变例	人名
+Maurian Defense	莫里安防御	人名
+Max Lange Attack Accepted	马克斯·朗格攻击接受	人名
+Max Lange Defense	马克斯·朗格防御	人名
+Mayet Attack	马耶特攻击	人名
+Mayet Defense	马耶特防御	人名
+Mayet Gambit	马耶特弃兵	人名
+Mazedonisch	马其顿	地名
+McConnell Defense	麦康奈尔防御	人名
+McCormick Defense	麦考密克防御	人名
+McDonnell Defense	麦克唐奈防御	人名
+McDonnell Double Gambit	麦克唐奈双弃兵	人名
+McDonnell Gambit	麦克唐奈弃兵	人名
+Meadow Hay Trap	草地干草陷阱	意译
+Mecking Variation	梅金变例	人名
+Mediterranean Defense	地中海防御	地名
+Medusa Gambit	美杜莎弃兵	意译
+Meitner Variation	迈特纳变例	人名
+Meitner-Mieses Gambit	迈特纳-米塞斯弃兵	人名
+Melbourne Shuffle Variation	墨尔本挪移变例	意译
+Melleby Gambit	梅勒比弃兵	人名
+Mellon Gambit	梅隆弃兵	人名
+Mengarini Variation	门加里尼变例	人名
+Mengarini's Opening	门加里尼开局	人名
+Mestel Variation	梅斯特尔变例	人名
+Metger Unpin	梅特格解牵制	人名
+Michel Gambit	米歇尔弃兵	人名
+Middleton Countergambit	米德尔顿反弃兵	人名
+Mieses Attack	米塞斯攻击	人名
+Mieses Defense	米塞斯防御	人名
+Mieses Gambit	米塞斯弃兵	人名
+Mieses Line	米塞斯着法	人名
+Miguel Gambit	米格尔弃兵	人名
+Mikenas Attack	米克纳斯攻击	人名
+Mikenas Gambit	米克纳斯弃兵	人名
+Mikenas Variation	米克纳斯变例	人名
+Mikenas-Carls	米克纳斯-卡尔斯	人名
+Mikenas-Carls Variation	米克纳斯-卡尔斯变例	人名
+Mikhalchishin Line	米哈尔奇申着法	人名
+Miladinovic Gambit	米拉迪诺维奇弃兵	人名
+Miles Defense	迈尔斯防御	人名
+Miles Gambit	迈尔斯弃兵	人名
+Miles Variation	迈尔斯变例	人名
+Millennium Attack	千年攻击	术语
+Millennium Variation	千年变例	术语
+Milner-Barry Attack	米尔纳-巴里攻击	人名
+Milner-Barry Gambit	米尔纳-巴里弃兵	人名
+Milner-Barry Variation	米尔纳-巴里变例	人名
+Minckwitz Variation	明克维茨变例	人名
+Mindeno Variation	明德诺变例	人名
+Mittenberger Gambit	米滕贝格尔弃兵	人名
+Mlotkowski Variation	姆洛特科夫斯基变例	人名
+Modern Bc4 Variation	现代 Bc4 变例	着法
+Modern Bishop's Opening	现代象开局	术语
+Modern Exchange Variation	现代兑换变例	术语
+Modern Gambit	现代弃兵	术语
+Modern Main Line	现代主线	术语
+Modern Pterodactyl	现代翼手龙	意译
+Modern Sharp Variation	现代尖锐变例	术语
+Modern System	现代体系	术语
+Modern Transfer	现代转移	术语
+Modern Variations	现代变例	术语
+Moeller-Bayonet Attack	默勒-刺刀攻击	人名
+Moeller-Therkatz Attack	默勒-特尔卡茨攻击	人名
+Mokele Mbembe	摩凯莱-姆贝姆贝	意译
+Mongoose Variation	猫鼬变例	意译
+Mongredien Defense	蒙格雷迪安防御	人名
+Monkey's Bum	猴子屁股	意译
+Monster Declined	怪物拒绝	意译
+Monte Carlo Variation	蒙特卡洛变例	地名
+Monticelli Trap	蒙蒂切利陷阱	人名
+Moody Gambit	穆迪弃兵	人名
+Morgado Defense	莫尔加多防御	人名
+Morozevich Line	莫罗泽维奇着法	人名
+Morozevich Variation	莫罗泽维奇变例	人名
+Morphy Attack	莫菲攻击	人名
+Morphy Defense Deferred	延迟莫菲防御	人名
+Morphy Gambit	莫菲弃兵	人名
+Morris Countergambit	莫里斯反弃兵	人名
+Morris Countergambit Accepted	莫里斯反弃兵接受	人名
+Mortimer Trap	莫蒂默陷阱	人名
+Mortimer Variation	莫蒂默变例	人名
+Mortimer-Evans Gambit	莫蒂默-埃文斯弃兵	人名
+Moscow Gambit	莫斯科弃兵	地名
+Mosquito Gambit	蚊子弃兵	意译
+Motzko Attack	莫茨科攻击	人名
+Mujannah	穆贾纳	人名
+Mujannah Formation	穆贾纳阵型	人名
+Murrey Attack	默里攻击	人名
+Murrey Variation	默里变例	人名
+Mutkin Countergambit	穆特金反弃兵	人名
+Muzio Gambit	穆齐奥弃兵	人名
+Muzio Gambit Accepted	穆齐奥弃兵接受	人名
+Myers Attack	迈尔斯攻击	人名
+Myers Defense	迈尔斯防御	人名
+Myers Gambit	迈尔斯弃兵	人名
+Myers Polish Attack	迈尔斯波兰攻击	术语
+Myers Spike Attack	迈尔斯尖刺攻击	术语
+Myers Variation	迈尔斯变例	人名
+Möhring Variation	默林变例	人名
+Møller Variation	默勒变例	人名
+Nadanian Attack	纳达尼扬攻击	人名
+Nakhmanson Gambit	纳赫曼松弃兵	人名
+Nanu Gambit	纳努弃兵	人名
+Napoleon Attack	拿破仑攻击	人名
+Napoleon Gambit	拿破仑弃兵	人名
+Napolitano Gambit	纳波利塔诺弃兵	人名
+Naroditsky Variation	纳罗迪茨基变例	人名
+Naselwaus Gambit	纳塞尔沃斯弃兵	人名
+Navara Gambit	纳瓦拉弃兵	人名
+Nc6 Defense	Nc6 防御	着法
+Nd2 Variation	Nd2 变例	着法
+Nei Gambit	涅伊弃兵	人名
+Nemeth Gambit	内梅特弃兵	人名
+Nenarokov Variation	涅纳罗科夫变例	人名
+Neo-Arkhangelsk Variation	新阿尔汉格尔斯克变例	术语
+Neo-Catalan	新加泰罗尼亚	术语
+Neo-Catalan Declined	新加泰罗尼亚拒绝	术语
+Neo-Classical Defense	新古典防御	术语
+Neo-Classical Line	新古典着法	术语
+Neo-Modern Defense	新现代防御	术语
+Neo-Modern Variation	新现代变例	术语
+Neo-Mongoloid Defense	新蒙古防御	术语
+Neo-Orthodox Variation	新正统变例	术语
+Nescafe Frappe Attack	雀巢冰沙攻击	意译
+Netherlands Variation	荷兰变例	地名
+Neumann Defense	诺伊曼防御	人名
+Neumann Gambit	诺伊曼弃兵	人名
+New England Variation	新英格兰变例	地名
+New York System	纽约体系	地名
+New York Variation	纽约变例	地名
+Nightingale Gambit	夜莺弃兵	意译
+Nikitin Gambit	尼基京弃兵	人名
+Nimzo-American Variation	尼姆佐-美国变例	人名
+Nimzo-Dutch Variation	尼姆佐-荷兰变例	人名
+Nimzo-English	尼姆佐-英国式	人名
+Nimzo-Larsen Variation	尼姆佐-拉森变例	人名
+Nimzowitsch	尼姆佐维奇	人名
+Nimzowitsch Attack	尼姆佐维奇攻击	人名
+Nimzowitsch Gambit	尼姆佐维奇弃兵	人名
+Nimzowitsch Line	尼姆佐维奇着法	人名
+Nimzowitsch System	尼姆佐维奇体系	人名
+Nimzowitsch-Flohr Variation	尼姆佐维奇-弗洛尔变例	人名
+Nimzowitsch-Marshall Countergambit	尼姆佐维奇-马歇尔反弃兵	人名
+Noa Gambit	诺阿弃兵	人名
+Noa Variation	诺阿变例	人名
+Noah's Ark Trap	诺亚方舟陷阱	意译
+Norfolk Gambit	诺福克弃兵	地名
+Normal	正常	术语
+Normal Attack	正常攻击	术语
+Normal Defense	正常防御	术语
+Normal Line	正常着法	术语
+Normal System	正常体系	术语
+Norwalde Gambit	诺瓦尔德弃兵	人名
+Norwalde Variation	诺瓦尔德变例	人名
+Norwegian Defense	挪威防御	地名
+Norwegian Gambit	挪威弃兵	地名
+Norwegian Variation	挪威变例	地名
+Noteboom Variation	诺特布姆变例	人名
+Novikov Gambit	诺维科夫弃兵	人名
+Novosibirsk Variation	新西伯利亚变例	地名
+Nowokunski Gambit	诺沃昆斯基弃兵	人名
+Nyezhmetdinov Attack	涅日梅特季诺夫攻击	人名
+Nyholm Attack	尼霍尔姆攻击	人名
+Nürnberg Variation	纽伦堡变例	地名
+O'Kelly Defense	奥凯利防御	人名
+O'Kelly Variation	奥凯利变例	人名
+O'Sullivan Gambit	奥沙利文弃兵	人名
+Old Benoni	老别诺尼	术语
+Old Indian Attack	老印度攻击	术语
+Old Indian Formation	老印度阵型	术语
+Old Line	老着法	术语
+Old Variation	老变例	术语
+Oldtimer Variation	老手变例	意译
+Omaha Gambit	奥马哈弃兵	地名
+Omega Gambit	欧米伽弃兵	意译
+Omega-Delta Gambit	欧米伽-德尔塔弃兵	意译
+Omega-Isis Gambit	欧米伽-伊西斯弃兵	意译
+Open Berlin Defense	开放柏林防御	术语
+Opocensky Variation	奥波琴斯基变例	人名
+Original Defense	原始防御	术语
+Original Marshall Attack	原始马歇尔攻击	术语
+Orsini Gambit	奥尔西尼弃兵	人名
+Orthodox Attack	正统攻击	术语
+Orthoschnapp Gambit	奥托施纳普弃兵	人名
+Oshima Defense	大岛防御	人名
+Outflank Variation	包抄变例	意译
+Oxford Gambit	牛津弃兵	地名
+Pachman Gambit	帕赫曼弃兵	人名
+Pachman System	帕赫曼体系	人名
+Pachman Variation	帕赫曼变例	人名
+Pachman Wing Gambit	帕赫曼翼弃兵	术语
+Panno Formation	潘诺阵型	人名
+Panno Main Line	潘诺主线	人名
+Panno Variation	潘诺变例	人名
+Panov System	帕诺夫体系	人名
+Panov Transfer	帕诺夫转移	人名
+Panov Variation	帕诺夫变例	人名
+Panov-Botvinnik	帕诺夫-鲍特维尼克	人名
+Panteldakis Countergambit	潘特尔达基斯反弃兵	人名
+Paoli Variation	保利变例	人名
+Papa-Ticulat Gambit	帕帕-蒂库拉特弃兵	人名
+Paris Defense	巴黎防御	地名
+Paris Gambit	巴黎弃兵	地名
+Paris Variation	巴黎变例	地名
+Parma Defense	帕尔马防御	人名
+Paulsen	保尔森	人名
+Paulsen Attack Variation	保尔森攻击变例	人名
+Paulsen Countergambit	保尔森反弃兵	人名
+Paulsen Defense	保尔森防御	人名
+Paulsen Defense Deferred	延迟保尔森防御	人名
+Paulsen Formation	保尔森阵型	人名
+Paulsen Line	保尔森着法	人名
+Paulsen-Basman Defense	保尔森-巴斯曼防御	人名
+Pavlov Variation	巴甫洛夫变例	人名
+Pawn Center Variation	兵中心变例	术语
+Pawn Grab Line	吃兵着法	术语
+Pawn Push Variation	兵推进变例	术语
+Pawn Return Variation	兵退回变例	术语
+Pawn Sacrifice Line	兵弃子着法	术语
+Pawn Storm Variation	兵风暴变例	术语
+Pelikan Variation	佩利坎变例	人名
+Penguin Variation	企鹅变例	意译
+Perenyi Gambit	佩雷尼弃兵	人名
+Peresypkin's Sacrifice	佩列瑟普金弃子	人名
+Perlis Line	佩利斯着法	人名
+Perreux Variation	佩勒变例	地名
+Perrin Variation	佩兰变例	人名
+Perseus Gambit	珀尔修斯弃兵	意译
+Petronić Attack	彼得罗尼奇攻击	人名
+Petrosian Attack	彼得罗相攻击	人名
+Petrosian Gambit	彼得罗相弃兵	人名
+Petrosian System	彼得罗相体系	人名
+Petruccioli Attack	彼得鲁乔利攻击	人名
+Petursson Variation	彼得松变例	人名
+Pfeiffer Gambit	普法伊费尔弃兵	人名
+Pfrang Gambit	普弗兰格弃兵	人名
+Philidor Counterattack	菲利多尔反击	人名
+Philidor Countergambit	菲利多尔反弃兵	人名
+Philidor Gambit	菲利多尔弃兵	人名
+Philidor Variation	菲利多尔变例	人名
+Picklepuss Defense	酸脸防御	意译
+Pickler Gambit	皮克勒弃兵	人名
+Pierce Defense	皮尔斯防御	人名
+Pierce Gambit	皮尔斯弃兵	人名
+Pietrowsky Defense	彼得罗夫斯基防御	人名
+Pillsbury Attack	皮尔斯伯里攻击	人名
+Pillsbury Variation	皮尔斯伯里变例	人名
+Pilnik Variation	皮尔尼克变例	人名
+Pin Defense	钉住防御	术语
+Pin Variation	钉住变例	术语
+Pincus Variation	平库斯变例	人名
+Pinova Gambit	皮诺瓦弃兵	人名
+Pirc Connection	皮尔茨联系	人名
+Pirc Invitation	皮尔茨邀请	人名
+Pirc Variation	皮尔茨变例	人名
+Pirc-Diemer Gambit	皮尔茨-迪默弃兵	人名
+Plasma Variation	等离子变例	意译
+Platz Gambit	普拉茨弃兵	人名
+Podebrady Variation	波德布拉迪变例	地名
+Poisoned Pawn Accepted	毒兵接受	术语
+Poisoned Pawn Variation Declined	毒兵变例拒绝	术语
+Polerio Defense	波莱里奥防御	人名
+Polerio-Svedenborg Variation	波莱里奥-斯韦登堡变例	人名
+Polgar Variation	波尔加变例	人名
+Poli Gambit	波利弃兵	人名
+Polish Gambit	波兰弃兵	地名
+Polish Variation	波兰变例	地名
+Pollock Defense	波洛克防御	人名
+Pollock Gambit	波洛克弃兵	人名
+Pollock Variation	波洛克变例	人名
+Polovodin Gambit	波洛沃金弃兵	人名
+Polugaevsky Gambit	波卢加耶夫斯基弃兵	人名
+Polugaevsky Variation	波卢加耶夫斯基变例	人名
+Pomar System	波马尔体系	人名
+Ponomariov Gambit	波诺马廖夫弃兵	人名
+Ponziani Countergambit	庞齐亚尼反弃兵	人名
+Ponziani Gambit	庞齐亚尼弃兵	人名
+Ponziani-Steinitz Gambit	庞齐亚尼-斯坦尼茨弃兵	人名
+Porcupine Variation	豪猪变例	意译
+Portisch Gambit	波尔蒂施弃兵	人名
+Portisch-Hook Variation	波尔蒂施-胡克变例	人名
+Portland Attack	波特兰攻击	地名
+Portsmouth Gambit	朴茨茅斯弃兵	地名
+Positional Defense	局面防御	术语
+Potter Variation	波特变例	人名
+Pounds Gambit	庞兹弃兵	人名
+Pozarek Gambit	波扎雷克弃兵	人名
+Prague Variation	布拉格变例	地名
+Pratt Variation	普拉特变例	人名
+Prianishenmo Gambit	普里亚尼申莫弃兵	人名
+Prickly Pawn Pass System	多刺兵通过体系	意译
+Primitive Pillsbury Variation	原始皮尔斯伯里变例	术语
+Prins Attack	普林斯攻击	人名
+Prins Gambit	普林斯弃兵	人名
+Prins Variation	普林斯变例	人名
+Provincial Opening	外省开局	意译
+Przepiorka Variation	普热皮奥尔卡变例	人名
+Pseudo-Austrian Attack	伪奥地利攻击	术语
+Pseudo-Benko	伪本柯	术语
+Pseudo-Catalan	伪加泰罗尼亚	术语
+Pseudo-Chigorin	伪奇戈林	术语
+Pseudo-Scandinavian	伪斯堪的纳维亚	术语
+Pseudo-Slav	伪斯拉夫	术语
+Pseudo-Spanish Variation	伪西班牙变例	术语
+Pseudo-Sämisch	伪泽米施	术语
+Pseudo-Tarrasch	伪塔拉施	术语
+Pseudo-Tarrasch Bishop Attack	伪塔拉施象攻击	术语
+Pseudo-Tarrasch Variation	伪塔拉施变例	术语
+Pteranodon	无齿翼龙	意译
+Pterodactyl	翼手龙	意译
+Pterodactyl Variation	翼手龙变例	意译
+Pterodactyl Variation Accepted	翼手龙变例接受	意译
+Pterodactyl Variation Declined	翼手龙变例拒绝	意译
+Push Variation	推进变例	术语
+Pyrenees Gambit	比利牛斯弃兵	地名
+Quaade Gambit	夸德弃兵	人名
+Queen Attack	后攻击	术语
+Queen Attack Deferred	延迟后攻击	术语
+Queen Benoni Pterodactyl	后别诺尼翼手龙	意译
+Queen Fianchetto Variation	后翼侧翼出象变例	术语
+Queen Pteranodon	后无齿翼龙	意译
+Queen Pterodactyl	后翼手龙	意译
+Queen's Gambit Invitation	后翼弃兵邀请	术语
+Queen's Indian Formation	后翼印度阵型	术语
+Queen's Indian Variation	后翼印度变例	术语
+Queen's Knight	后翼马	术语
+Queen's Knight Defense	后翼马防御	术语
+Queen's Knight Variation	后翼马变例	术语
+Queenside Defense	后翼防御	术语
+Queenside Fianchetto Variation	后翼侧翼出象变例	术语
+Queenside Storm Line	后翼风暴着法	术语
+Quelle Gambit	克勒弃兵	人名
+Quetzalcoatlus	风神翼龙	意译
+Quetzalcoatlus Gambit	风神翼龙弃兵	意译
+Quiet Line	安静着法	术语
+Quinteros Variation	金特罗斯变例	人名
+Rabinovich Variation	拉比诺维奇变例	人名
+Radisch Gambit	拉迪施弃兵	人名
+Ragozin Defense	拉戈津防御	人名
+Ragozin Variation	拉戈津变例	人名
+Randspringer Variation	边跳变例	意译
+Ranken Variation	兰肯变例	人名
+Raphael Variation	拉斐尔变例	人名
+Raptor Variation	猛禽变例	意译
+Rare Defenses	罕见防御	术语
+Rare Line	罕见着法	术语
+Rasa-Studier Gambit	拉萨-施图迪尔弃兵	人名
+Rashkovsky Attack	拉什科夫斯基攻击	人名
+Rasmussen Attack	拉斯穆森攻击	人名
+Rauzer Attack	劳泽尔攻击	人名
+Rauzer Variation	劳泽尔变例	人名
+Re3 Variation	Re3 变例	着法
+Regina-Nu Gambit	雷吉娜-努弃兵	人名
+Reifir-Spielmann Line	雷菲尔-斯皮尔曼着法	人名
+Relfsson Gambit	雷尔夫松弃兵	人名
+Rellstab Attack	雷尔斯塔布攻击	人名
+Rellstab Variation	雷尔斯塔布变例	人名
+Reshevsky Gambit	雷谢夫斯基弃兵	人名
+Retreat Line	退却着法	术语
+Reuter Gambit	罗伊特弃兵	人名
+Reversed Albin Countergambit	反向阿尔宾反弃兵	术语
+Reversed Alekhine	反向阿廖欣	术语
+Reversed Blumenfeld Gambit	反向布卢门菲尔德弃兵	术语
+Reversed Brooklyn	反向布鲁克林	术语
+Reversed Brooklyn Defense	反向布鲁克林防御	术语
+Reversed Chigorin Defense	反向奇戈林防御	术语
+Reversed Closed Sicilian	反向封闭西西里	术语
+Reversed Dragon	反向龙式	术语
+Reversed French	反向法兰西	术语
+Reversed Grünfeld	反向格林菲尔德	术语
+Reversed Krebs	反向克雷布斯	术语
+Reversed Mexican Defense	反向墨西哥防御	术语
+Reversed Modern Defense	反向现代防御	术语
+Reversed Mokele Mbembe	反向摩凯莱-姆贝姆贝	意译
+Reversed Nimzowitsch	反向尼姆佐维奇	术语
+Reversed Norwegian Defense	反向挪威防御	术语
+Reversed Philidor Formation	反向菲利多尔阵型	术语
+Reversed Rat	反向老鼠	术语
+Reversed Scandinavian	反向斯堪的纳维亚	术语
+Reversed Sicilian	反向西西里	术语
+Reversed Spanish	反向西班牙	术语
+Reversed Tarrasch	反向塔拉施	术语
+Reynolds' Variation	雷诺兹变例	人名
+Rhamphorhynchus	喙嘴龙	意译
+Rhamphorhynchus Variation	喙嘴龙变例	意译
+Rice Gambit	赖斯弃兵	人名
+Richardson Attack	理查森攻击	人名
+Richter Attack	里希特攻击	人名
+Richter Gambit	里希特弃兵	人名
+Richter Variation	里希特变例	人名
+Richter-Grob Gambit	里希特-格罗布弃兵	人名
+Riemann Defense	黎曼防御	人名
+Riga Variation	里加变例	地名
+Ringelbach Gambit	林格尔巴赫弃兵	人名
+Rio de Janeiro Variation	里约热内卢变例	地名
+Rio Gambit Accepted	里约弃兵接受	地名
+Ritter Defense	里特防御	人名
+Riumin Variation	里乌明变例	人名
+Robatsch Line	罗巴奇着法	人名
+Rochlin Variation	罗赫林变例	人名
+Romanian Defense	罗马尼亚防御	地名
+Romanishin Attack	罗曼尼申攻击	人名
+Romanishin Gambit	罗曼尼申弃兵	人名
+Romanishin Variation	罗曼尼申变例	人名
+Romanishin-Psakhis Variation	罗曼尼申-普萨希斯变例	人名
+Romanovsky Gambit	罗曼诺夫斯基弃兵	人名
+Romanovsky Variation	罗曼诺夫斯基变例	人名
+Romford Countergambit	罗姆福德反弃兵	地名
+Romih Variation	罗米赫变例	人名
+Rooks Swap Line	交换车着法	术语
+Roscher Gambit	罗舍尔弃兵	人名
+Rosen Attack	罗森攻击	人名
+Rosenthal Defense	罗森塔尔防御	人名
+Rosenthal Variation	罗森塔尔变例	人名
+Rosentreter Gambit	罗森特雷特弃兵	人名
+Rosentreter Variation	罗森特雷特变例	人名
+Ross Gambit	罗斯弃兵	人名
+Rossolimo Defense	罗索利莫防御	人名
+Rossolimo Variation	罗索利莫变例	人名
+Rotary-Albany Gambit	旋转-奥尔巴尼弃兵	意译
+Rotlewi Countergambit	罗特莱维反弃兵	人名
+Rousseau Gambit	卢梭弃兵	人名
+Ruban Variation	鲁班变例	人名
+Rubinstein Attack	鲁宾斯坦攻击	人名
+Rubinstein Countergambit	鲁宾斯坦反弃兵	人名
+Rubinstein Defense	鲁宾斯坦防御	人名
+Rubinstein Variation Accepted	鲁宾斯坦变例接受	人名
+Ruisdonk Gambit	勒伊斯东克弃兵	人名
+Rushmere Attack	拉什米尔攻击	地名
+Russian Gambit	俄罗斯弃兵	术语
+Russian Variation	俄罗斯变例	术语
+Ryder Gambit	赖德弃兵	人名
+Réti Accepted	列蒂接受	人名
+Réti Gambit	列蒂弃兵	人名
+Réti System	列蒂体系	人名
+Réti Variation	列蒂变例	人名
+Réti-Spielmann Attack	列蒂-斯皮尔曼攻击	人名
+Saduleto Variation	萨杜莱托变例	人名
+Salvio Countergambit	萨尔维奥反弃兵	人名
+Salvio Defense	萨尔维奥防御	人名
+Salvio Gambit	萨尔维奥弃兵	人名
+San Francisco Gambit	旧金山弃兵	地名
+San Jorge Variation	圣豪尔赫变例	地名
+San Remo Variation	圣雷莫变例	地名
+San Sebastian Variation	圣塞巴斯蒂安变例	地名
+Sanders-Alapin Variation	桑德斯-阿拉平变例	人名
+Sanky-George Gambit	桑基-乔治弃兵	人名
+Santa Maria Defense	圣玛丽亚防御	地名
+Santasiere Variation	桑塔西埃变例	人名
+Santasiere's Folly	桑塔西埃愚行	人名
+Sarratt Defense	萨拉特防御	人名
+Sarratt Variation	萨拉特变例	人名
+Scandinavian Formation	斯堪的纳维亚阵型	术语
+Scandinavian Variation	斯堪的纳维亚变例	术语
+Schaeffer Gambit	舍费尔弃兵	人名
+Schallopp Defense	沙洛普防御	人名
+Schallopp Variation	沙洛普变例	人名
+Schara Gambit	沙劳弃兵	人名
+Scheveningen Formation	舍维宁根阵型	地名
+Schiffler Attack	希夫勒攻击	人名
+Schiffler-Sokolsky Variation	希夫勒-索科尔斯基变例	人名
+Schiller Defense	席勒防御	人名
+Schiller's Defense	席勒防御	人名
+Schiller-Pytel Variation	席勒-皮特尔变例	人名
+Schippler Gambit	希普勒弃兵	人名
+Schlechter Defense	施莱希特防御	人名
+Schlechter Gambit	施莱希特弃兵	人名
+Schlechter Variation	施莱希特变例	人名
+Schlenker Defense	施伦克防御	人名
+Schliemann Defense Deferred	延迟施利曼防御	人名
+Schlutter Defense	施卢特防御	人名
+Schmid Defense	施米德防御	人名
+Schmid Variation	施米德变例	人名
+Schmidt Attack	施密特攻击	人名
+Schmidt Variation	施密特变例	人名
+Schneider Gambit	施奈德弃兵	人名
+Schnepper Gambit	施内珀弃兵	人名
+Schofman Variation	肖夫曼变例	人名
+Schubert Variation	舒伯特变例	人名
+Schuehler Gambit	舒勒弃兵	人名
+Schulder Gambit	舒尔德弃兵	人名
+Schultz Variation	舒尔茨变例	人名
+Schulz Gambit	舒尔茨弃兵	人名
+Schulze-Müller Gambit	舒尔策-米勒弃兵	人名
+Schurig Gambit	舒里希弃兵	人名
+Schwartz Defense	施瓦茨防御	人名
+Schwarz's Line	施瓦茨着法	人名
+Schönemann Attack	舍内曼攻击	人名
+Scorpion-Grob Gambit	蝎子-格罗布弃兵	意译
+Scorpion-Horus Gambit	蝎子-荷鲁斯弃兵	意译
+Scotch Invitation Declined	苏格兰邀请拒绝	术语
+Scotch Variation	苏格兰变例	术语
+Scotch Variation Accepted	苏格兰变例接受	术语
+Sea-Cadet Mate	海军学员将杀	意译
+Seidel-Hall Attack	赛德尔-霍尔攻击	人名
+Seirawan Attack	塞拉万攻击	人名
+Seirawan Variation	塞拉万变例	人名
+Semi-Averbakh System	半阿维尔巴赫体系	术语
+Semi-Averbakh Variation	半阿维尔巴赫变例	术语
+Semi-Benoni	半别诺尼	术语
+Semi-Classical Variation	半古典变例	术语
+Semi-Duras Variation	半杜拉斯变例	术语
+Semi-Leningrad Variation	半列宁格勒变例	术语
+Semi-Meran Variation	半梅兰变例	术语
+Semi-Slav	半斯拉夫	术语
+Semmering Variation	塞默灵变例	地名
+Senechaud Countergambit	塞内绍反弃兵	人名
+Senechaud Gambit	塞内绍弃兵	人名
+Seville Variation	塞维利亚变例	地名
+Shabalov Attack	沙巴洛夫攻击	人名
+Shabalov Gambit	沙巴洛夫弃兵	人名
+Shaposhnikov Gambit	沙波什尼科夫弃兵	人名
+Sharp Line	尖锐着法	术语
+Sharp Variation	尖锐变例	术语
+Shaviliuk Gambit	沙维柳克弃兵	人名
+Sherbakov Attack	谢尔巴科夫攻击	人名
+Sherbakov Variation	谢尔巴科夫变例	人名
+Sherzer Variation	舍尔泽变例	人名
+Shirazi Line	希拉齐着法	人名
+Shirov Gambit	希洛夫弃兵	人名
+Shirov-Anand Variation	希洛夫-阿南德变例	人名
+Shocron Gambit	肖克隆弃兵	人名
+Short Attack	肖特攻击	人名
+Short Variation	肖特变例	人名
+Showalter Variation	肖沃尔特变例	人名
+Shropshire Defense	什罗普郡防御	地名
+Shy Attack	羞怯攻击	意译
+Siberian Attack	西伯利亚攻击	地名
+Siberian Trap	西伯利亚陷阱	地名
+Siberian Variation	西伯利亚变例	地名
+Sicilian Invitation	西西里邀请	术语
+Sicilian Knight Variation	西西里马变例	术语
+Sicilian Two Knights	西西里双马	术语
+Sicilian Variation	西西里变例	术语
+Siegener Gambit	锡根弃兵	地名
+Siesta Variation	午睡变例	意译
+Silberschmidt Defense	西尔伯施密特防御	人名
+Silberschmidt Gambit	西尔伯施密特弃兵	人名
+Simagin Line	西马金着法	人名
+Simagin Variation	西马金变例	人名
+Simagin's Improved Variation	西马金改进变例	术语
+Simagin's Lesser Variation	西马金小变例	术语
+Siroccopteryx	西罗科翼龙	意译
+Siroccopteryx Variation	西罗科翼龙变例	意译
+Six Pawns Attack	六兵攻击	直译
+Skipworth Gambit	斯基普沃思弃兵	人名
+Slav Formation	斯拉夫阵型	术语
+Slav Gambit	斯拉夫弃兵	术语
+Slav Invitation	斯拉夫邀请	术语
+Sleipnir Countergambit	斯莱普尼尔反弃兵	意译
+Sleipnir Gambit	斯莱普尼尔弃兵	意译
+Slow Variation	缓慢变例	术语
+Small Center Defense	小中心防御	术语
+Smith Gambit	史密斯弃兵	人名
+Smith-Morra Declined	史密斯-莫拉拒绝	人名
+Smith-Morra Gambit Declined	史密斯-莫拉弃兵拒绝	人名
+Smith-Morra Gambit Deferred	延迟史密斯-莫拉弃兵	人名
+Smith-Morra Line	史密斯-莫拉着法	人名
+Smyslov Defense	斯梅斯洛夫防御	人名
+Smyslov System	斯梅斯洛夫体系	人名
+Smyslov-Breyer-Zaitsev Hybrid	斯梅斯洛夫-布雷耶-扎伊采夫混合	人名
+Snagglepuss Defense	斯纳格勒普斯防御	意译
+Snail Variation	蜗牛变例	意译
+Snake Variation	蛇变例	意译
+Sneiders Attack	斯奈德斯攻击	人名
+Sokolov's Line	索科洛夫着法	人名
+Sokolsky Attack	索科尔斯基攻击	人名
+Sokolsky Variation	索科尔斯基变例	人名
+Soldatenkov Variation	索尔达坚科夫变例	人名
+Soller Attack	索勒攻击	人名
+Soller Gambit	索勒弃兵	人名
+Soller Gambit Deferred	延迟索勒弃兵	人名
+Soller-Zilbermints Gambit	索勒-齐尔伯明茨弃兵	人名
+Soltis Variation	索尔蒂斯变例	人名
+Somov Gambit	索莫夫弃兵	人名
+Sosonko Variation	索松科变例	人名
+Soultanbeieff Variation	苏尔坦别耶夫变例	人名
+Sozin Formation	索津阵型	人名
+Sozin Variation	索津变例	人名
+Spanish Countergambit	西班牙反弃兵	地名
+Spanish Defense	西班牙防御	地名
+Spanish Variation	西班牙变例	地名
+Spanish Wing Gambit	西班牙翼弃兵	术语
+Spassky Gambit	斯帕斯基弃兵	人名
+Spassky Gambit Accepted	斯帕斯基弃兵接受	人名
+Spassky System	斯帕斯基体系	人名
+Spassky System3	斯帕斯基体系 3	人名
+Speelsmet Gambit	斯佩尔斯梅特弃兵	人名
+Speers	斯皮尔斯	人名
+Spielmann Attack	斯皮尔曼攻击	人名
+Spielmann Defense	斯皮尔曼防御	人名
+Spielmann Gambit	斯皮尔曼弃兵	人名
+Spielmann-Indian	斯皮尔曼-印度	人名
+Spike	尖刺	意译
+Spike Attack	尖刺攻击	意译
+Spike Lee Gambit	斯派克·李弃兵	意译
+Spike Variation	尖刺变例	意译
+Spraggett Attack	斯普拉格特攻击	人名
+St. George Gambit	圣乔治弃兵	地名
+St. Patrick's Attack	圣帕特里克攻击	地名
+Stader Variation	施塔德变例	人名
+Stafford Gambit Accepted	斯塔福德弃兵接受	人名
+Stahlberg Variation	斯塔尔贝格变例	人名
+Stamma Gambit	斯塔马弃兵	人名
+Standard Defense	标准防御	术语
+Standard Development	标准出子	术语
+Standard Line	标准着法	术语
+Stanley Variation	斯坦利变例	人名
+Staunton Gambit Accepted	斯汤顿弃兵接受	人名
+Staunton Line	斯汤顿着法	人名
+Staunton Variation	斯汤顿变例	人名
+Staunton-Cochrane Variation	斯汤顿-科克伦变例	人名
+Stein Attack	施泰因攻击	人名
+Stein Defense	施泰因防御	人名
+Stein Gambit	施泰因弃兵	人名
+Steinbok Gambit	小羚羊弃兵	意译
+Steiner Attack	施泰纳攻击	人名
+Steiner Gambit	施泰纳弃兵	人名
+Steiner Line	施泰纳着法	人名
+Steiner Variation	施泰纳变例	人名
+Steinitz Attack	斯坦尼茨攻击	人名
+Steinitz Countergambit	斯坦尼茨反弃兵	人名
+Steinitz Countergambit Accepted	斯坦尼茨反弃兵接受	人名
+Steinitz Defense Deferred	延迟斯坦尼茨防御	人名
+Steinitz Deferred	延迟斯坦尼茨	人名
+Steinitz Gambit	斯坦尼茨弃兵	人名
+Steinitz-Rosenthal Variation	斯坦尼茨-罗森塔尔变例	人名
+Stockholm Attack	斯德哥尔摩攻击	地名
+Stockholm Variation	斯德哥尔摩变例	地名
+Stoltz Attack	施托尔茨攻击	人名
+Stone-Ware Variation	斯通-韦尔变例	人名
+Stonewall Attack	石墙攻击	术语
+Stonewall Defense	石墙防御	术语
+Stonewall Line	石墙着法	术语
+Strautins Gambit	斯特劳廷斯弃兵	人名
+Studier Attack	施图迪尔攻击	人名
+Stummer Gambit	施图默弃兵	人名
+Sturm Gambit	施图尔姆弃兵	人名
+Suetin Variation	苏埃京变例	人名
+Suhle Defense	苏勒防御	人名
+Suttles Variation	萨特尔斯变例	人名
+Svenonius Defense	斯韦诺尼乌斯防御	人名
+Svenonius Variation	斯韦诺尼乌斯变例	人名
+Sveshnikov System	斯维什尼科夫体系	人名
+Sveshnikov Transfer	斯维什尼科夫转移	人名
+Sveshnikov-Jansa Attack	斯维什尼科夫-扬萨攻击	人名
+Swedish Variation	瑞典变例	地名
+Swiss	瑞士	地名
+Swiss Cheese Variation	瑞士奶酪变例	意译
+Swiss Gambit	瑞士弃兵	地名
+Swiss Variation	瑞士变例	地名
+Symmetric Variation	对称变例	术语
+Symmetrical	对称	术语
+Symmetrical Defense	对称防御	术语
+Symmetrical Line	对称着法	术语
+Szabo Variation	萨博变例	人名
+Szén Variation	森变例	人名
+Sämisch Attack	泽米施攻击	人名
+Sämisch Deferred	延迟泽米施	人名
+Sämisch Gambit	泽米施弃兵	人名
+Sämisch Gambit Accepted	泽米施弃兵接受	人名
+Sörensen Defense	瑟伦森防御	人名
+Sörensen Gambit	瑟伦森弃兵	人名
+Sørensen Variation	瑟伦森变例	人名
+Süchting Line	聚希廷着法	人名
+Süchting Variation	聚希廷变例	人名
+Taimanov Formation	泰曼诺夫阵型	人名
+Taimanov Gambit	泰曼诺夫弃兵	人名
+Taimanov Line	泰曼诺夫着法	人名
+Tal Gambit	塔尔弃兵	人名
+Tal Line	塔尔着法	人名
+Tal Variation	塔尔变例	人名
+Tamarkin Countergambit	塔马尔金反弃兵	人名
+Tan Gambit	谭弃兵	人名
+Tarrasch Gambit	塔拉施弃兵	人名
+Tarrasch Trap	塔拉施陷阱	人名
+Tartakower	塔尔塔科韦尔	人名
+Tartakower Attack	塔尔塔科韦尔攻击	人名
+Tartakower Defense	塔尔塔科韦尔防御	人名
+Tartakower Gambit	塔尔塔科韦尔弃兵	人名
+Tartakower Line	塔尔塔科韦尔着法	人名
+Tartakower Variation	塔尔塔科韦尔变例	人名
+Tartakower-Indian	塔尔塔科韦尔-印度	人名
+Tarzan Attack	泰山攻击	意译
+Tashkent Attack	塔什干攻击	地名
+Tate Gambit	泰特弃兵	人名
+Tate Variation	泰特变例	人名
+Tayler Opening	泰勒开局	人名
+Teichmann Defense	泰希曼防御	人名
+Teichmann Variation	泰希曼变例	人名
+Tennison Gambit	坦尼森弃兵	人名
+Testa Variation	特斯塔变例	人名
+The Goblin	哥布林	意译
+The Potato	土豆	意译
+The Squirrel	松鼠	意译
+The Walrus	海象	意译
+The Whale	鲸	意译
+Therkatz-Herzog Variation	特尔卡茨-赫尔佐格变例	人名
+Thomas Gambit	托马斯弃兵	人名
+Thorold Attack	索罗尔德攻击	人名
+Thorold Gambit	索罗尔德弃兵	人名
+Thorold Variation	索罗尔德变例	人名
+Three Knights	三马	术语
+Three Knights Game	三马开局	术语
+Three Knights System	三马体系	术语
+Three Pawn Attack	三兵攻击	术语
+Three Pawns Attack	三兵攻击	术语
+Thunderbunny Variation	雷兔变例	意译
+Timman's Line	蒂曼着法	人名
+Tiviakov Defense	季维亚科夫防御	人名
+Tiviakov-Fischer Attack	季维亚科夫-菲舍尔攻击	人名
+Toikkanen Gambit	托伊卡宁弃兵	人名
+Toilet Variation	厕所变例	意译
+Tolush Variation	托卢什变例	人名
+Topalov Variation	托帕洛夫变例	人名
+Torre System	托雷体系	人名
+Tortoise Opening	乌龟开局	意译
+Totsky Attack	托茨基攻击	人名
+Traditional	传统	术语
+Traditional Colle	传统科勒	术语
+Traditional Line	传统着法	术语
+Traditional System	传统体系	术语
+Trajkovic Counterattack	特拉伊科维奇反击	人名
+Transpositional Variation	转换变例	术语
+Traxler Variation	特拉克斯勒变例	人名
+Trencianske-Teplice Gambit	特伦钦-特普利采弃兵	地名
+Trifunovic Variation	特里富诺维奇变例	人名
+Troger Defense	特罗格防御	人名
+Troon Gambit	特伦弃兵	地名
+Tumbleweed	风滚草	意译
+Two Knights	双马	术语
+Two Knights Attack	双马攻击	术语
+Two Knights System	双马体系	术语
+Two Pawns Attack	双兵攻击	术语
+Twyble Attack	特怀布尔攻击	人名
+Tübingen Gambit	蒂宾根弃兵	地名
+Uhlmann Variation	乌尔曼变例	人名
+Uhlmann-Szabo System	乌尔曼-萨博体系	人名
+Ukrainian Defense	乌克兰防御	地名
+Ukrainian Variation	乌克兰变例	地名
+Ultra-Symmetrical Variation	超对称变例	术语
+Ulvestad Variation	乌尔维斯塔德变例	人名
+Ulysses Gambit	尤利西斯弃兵	意译
+Unicorn Variation	独角兽变例	意译
+Unpin	解牵制	术语
+Unzicker Attack	翁齐克攻击	人名
+Urusov Attack	乌鲁索夫攻击	人名
+Urusov Gambit	乌鲁索夫弃兵	人名
+Valencian Variation	瓦伦西亚变例	地名
+Van der Wiel Attack	范德维尔攻击	人名
+Van Hooydoon Gambit	范霍伊东弃兵	人名
+Van Kuijk Gambit	范凯克弃兵	人名
+Van Weersel Attack	范韦瑟尔攻击	人名
+Vasquez Variation	巴斯克斯变例	人名
+Vavra Defense	瓦夫拉防御	人名
+Vehre Variation	韦雷变例	人名
+Velimirovic Attack	韦利米罗维奇攻击	人名
+Venezolana Variation	委内瑞拉变例	地名
+Venice Attack	威尼斯攻击	地名
+Venice System	威尼斯体系	地名
+Veresov	韦列索夫	人名
+Veresov Attack	韦列索夫攻击	人名
+Veresov Variation	韦列索夫变例	人名
+Vienna Defense	维也纳防御	地名
+Vienna Hybrid	维也纳混合	地名
+Vienna Variation	维也纳变例	地名
+Viennese Variation	维也纳变例	地名
+Villemson Gambit	维尔姆松弃兵	人名
+Vinogradov Variation	维诺格拉多夫变例	人名
+Vistaneckis Variation	维斯泰茨基斯变例	人名
+Vitolins Attack	维托林斯攻击	人名
+Vitolins Variation	维托林斯变例	人名
+Vitolins-Adorjan Gambit	维托林斯-阿多扬弃兵	人名
+Vitzthum Attack	维茨图姆攻击	人名
+von der Lasa Gambit	冯德拉萨弃兵	人名
+von Hennig Gambit	冯亨尼希弃兵	人名
+von Popiel Gambit	冯波皮尔弃兵	人名
+Voronezh Variation	沃罗涅日变例	地名
+Vos Gambit	沃斯弃兵	人名
+Vukovic Gambit	武科维奇弃兵	人名
+Wade Gambit	韦德弃兵	人名
+Wade Variation	韦德变例	人名
+Wade-Smyslov Variation	韦德-斯梅斯洛夫变例	人名
+Wade-Tartakower Defense	韦德-塔尔塔科韦尔防御	人名
+Wagenbach Defense	瓦根巴赫防御	人名
+Wagner Gambit	瓦格纳弃兵	人名
+Wagner Variation	瓦格纳变例	人名
+Wagner-Zwitersch Gambit	瓦格纳-茨维特施弃兵	人名
+Wahls Defense	瓦尔斯防御	人名
+Walbrodt-Baird Gambit	瓦尔布罗特-贝尔德弃兵	人名
+Walker Variation	沃克变例	人名
+Walkerling	沃克林	人名
+Waller Attack	沃勒攻击	人名
+Walthoffen Attack	瓦尔特霍芬攻击	人名
+Ware Gambit	韦尔弃兵	人名
+Warsaw Gambit	华沙弃兵	地名
+Warsaw Variation	华沙变例	地名
+Warsteiner Gambit	瓦尔斯泰纳弃兵	人名
+Wasp Variation	黄蜂变例	意译
+Weber Gambit	韦伯弃兵	人名
+Weenink Variation	韦宁克变例	人名
+Weinsbach Defense	魏恩斯巴赫防御	人名
+Weiss Defense	魏斯防御	人名
+Weiss Variation	魏斯变例	人名
+Welling Variation	韦林变例	人名
+West Indian Defense	西印度防御	地名
+Westerinen Attack	韦斯特里宁攻击	人名
+Westerinen Line	韦斯特里宁着法	人名
+Westermann Gambit	韦斯特曼弃兵	人名
+Western	西式	术语
+Westphalian Variation	威斯特法伦变例	地名
+Wheeler Gambit	惠勒弃兵	人名
+Wiedenhagen-Beta Gambit	维登哈根-贝塔弃兵	人名
+Wiesbaden Variation	威斯巴登变例	地名
+Wild Muzio Gambit	狂野穆齐奥弃兵	术语
+Williams Gambit	威廉姆斯弃兵	人名
+Williams Variation	威廉姆斯变例	人名
+Williams-Zilbermints Gambit	威廉姆斯-齐尔伯明茨弃兵	人名
+Wimpy System	胆小鬼体系	意译
+Winawer Attack	维纳维尔攻击	人名
+Winawer Countergambit	维纳维尔反弃兵	人名
+Winawer Defense	维纳维尔防御	人名
+Winckelmann-Reimer Gambit	温克尔曼-赖默弃兵	人名
+Wind Gambit	风弃兵	意译
+Wing Attack	侧翼攻击	术语
+Wing Formation	侧翼阵型	术语
+Wing Gambit Deferred	延迟侧翼弃兵	术语
+Winter Variation	温特变例	人名
+Winterberg Gambit	温特贝格弃兵	地名
+with .. d6	含 …d6	着法
+with a4	含 a4	术语
+with a4 a5	含 a4 a5	术语
+with a5	含 a5	术语
+with a6	含 a6	术语
+with Bb5	含 Bb5	术语
+with Bc4 and h6	含 Bc4 和 h6	术语
+with Bc5	含 Bc5	术语
+with Bd3	含 Bd3	术语
+with Be2 and c6	含 Be2 和 c6	术语
+with Be3	含 Be3	术语
+with Bg5	含 Bg5	术语
+with d5	含 d5	术语
+with d6	含 d6	术语
+with dxc4	含 dxc4	术语
+with e3	含 e3	术语
+with e6	含 e6	术语
+with f3	含 f3	术语
+with f4	含 f4	术语
+with g3	含 g3	术语
+with h4	含 h4	术语
+with h6	含 h6	术语
+with Nb6	含 Nb6	术语
+with Nc3	含 Nc3	术语
+with Ne4	含 Ne4	术语
+with Nf3	含 Nf3	术语
+with Nf6	含 Nf6	术语
+with Nge2	含 Nge2	术语
+with Qd2	含 Qd2	术语
+Wolf Gambit	沃尔夫弃兵	人名
+Wolferts Gambit	沃尔弗茨弃兵	人名
+Woodchuck Variation	土拨鼠变例	意译
+Woozle	伍兹尔	意译
+Wormald Attack	沃姆尔德攻击	人名
+Worrall Attack	沃勒尔攻击	人名
+Wurzburger Trap	维尔茨堡陷阱	地名
+Wuss Variation	武斯变例	人名
+Yankovich Variation	扬科维奇变例	人名
+Yates Defense	耶茨防御	人名
+Yates Variation	耶茨变例	人名
+Yefimov Gambit	叶菲莫夫弃兵	人名
+Yepishin's Line	叶皮申着法	人名
+Yerevan System	埃里温体系	地名
+Young Gambit	扬弃兵	人名
+Young Variation	扬变例	人名
+Yugoslav	南斯拉夫	术语
+Yugoslav System	南斯拉夫体系	术语
+Yurdansky Attack	尤尔丹斯基攻击	人名
+Zagorovsky Line	扎戈罗夫斯基着法	人名
+Zagoryansky Variation	扎戈良斯基变例	人名
+Zagreb Variation	萨格勒布变例	地名
+Zaitsev Defense	扎伊采夫防御	人名
+Zaitsev Gambit	扎伊采夫弃兵	人名
+Zaitsev Hybrid	扎伊采夫混合	人名
+Zaitsev System	扎伊采夫体系	人名
+Zaitsev Variation	扎伊采夫变例	人名
+Zeller Defense	泽勒防御	人名
+Zhuravlev Countergambit	茹拉夫廖夫反弃兵	人名
+Ziegler Defense	齐格勒防御	人名
+Zilbermints Countergambit	齐尔伯明茨反弃兵	人名
+Zilbermints Double Countergambit	齐尔伯明茨双反弃兵	人名
+Zilbermints Double Gambit	齐尔伯明茨双弃兵	人名
+Zilbermints Variation	齐尔伯明茨变例	人名
+Zilbermints-Benoni Gambit	齐尔伯明茨-别诺尼弃兵	人名
+Zilbermints-Hartlaub Gambit	齐尔伯明茨-哈特劳布弃兵	人名
+Zinnowitz Variation	齐诺维茨变例	地名
+Zollner Gambit	佐尔纳弃兵	人名
+Zukertort Gambit	楚凯托特弃兵	人名
+Zukertort System	楚凯托特体系	人名
+Zukertort Variation	楚凯托特变例	人名
+Zurich Gambit	苏黎世弃兵	地名
+Zurich Variation	苏黎世变例	地名
+Zvjaginsev-Krasenkow Attack	兹维亚金采夫-克拉先科夫攻击	人名
