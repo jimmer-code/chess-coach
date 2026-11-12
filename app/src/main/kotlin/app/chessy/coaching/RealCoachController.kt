@@ -444,7 +444,7 @@ class RealCoachController(
                 if (pv == MoveVerdict.MISTAKE || pv == MoveVerdict.BLUNDER) {
                     val best = analysisOf(keys[i - 1])?.bestMove?.takeIf { it.isNotEmpty() }
                     Explain.ownMove(fens[i - 1], g.moves[i - 1].uci, CoachVerdict.valueOf(pv.name), best, max = 2)
-                        .firstOrNull()?.let { return CoachBubble(it, BubbleTone.WARN, i - 1) }
+                        .joinToString("").ifEmpty { null }?.let { return CoachBubble(it, BubbleTone.WARN, i - 1) }
                 }
             }
             val hanging = curFacts.any { it.kind == FactKind.HANGING && it.side == human.opposite }
@@ -454,8 +454,9 @@ class RealCoachController(
         }
         val v = verdicts[i] ?: return null
         val best = analysisOf(keys[i])?.bestMove?.takeIf { it.isNotEmpty() }
+        // 两句都给：坏棋时第一句常是"这步把优势让出去了"，有用的"更好的是 X"在第二句。
         val text = Explain.ownMove(fenBefore, last.uci, CoachVerdict.valueOf(v.name), best, max = 2)
-            .firstOrNull() ?: return null
+            .joinToString("").ifEmpty { null } ?: return null
         val tone = when (v) {
             MoveVerdict.BEST, MoveVerdict.GOOD -> BubbleTone.PRAISE
             MoveVerdict.INACCURACY -> BubbleTone.INFO
