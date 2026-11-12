@@ -120,6 +120,13 @@ class M1AcceptanceTest {
                 shot("acc_${"%02d".format(humanMoves)}_switch_${if (size.startsWith("2364")) "inner" else "outer"}")
             }
 
+            // M2 起第一次易位 / 吃过路兵 / 升变会弹规则卡，挡住棋盘：像用户一样点"知道了"
+            if (runCatching { compose.onNodeWithTag("rule_card").assertExists(); true }.getOrDefault(false)) {
+                note("rule card shown at human move $humanMoves, dismissing")
+                shot("acc_rule_card_$humanMoves")
+                compose.onNodeWithTag("rule_ok").performClick()
+                compose.waitForIdle()
+            }
             val move = chooseMove(Position.fromFen(s.fen))
             tapMove(s, move)
             humanMoves++
