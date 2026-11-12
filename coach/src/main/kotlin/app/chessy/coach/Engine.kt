@@ -231,7 +231,7 @@ internal fun passPosition(pos: Position): Position? {
 }
 
 /** 轮走方有没有一步将杀；有多个时取 (from,to) 最小的一个，保证可复现。 */
-private fun mateIn1(pos: Position): Move? {
+internal fun mateIn1(pos: Position): Move? {
     var best: Move? = null
     for (m in pos.legalMoves()) {
         // 防御非法输入（非走方被将时引擎会生成"吃王"着法）
