@@ -26,3 +26,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
+
+// 对齐测试在运行时按路径读取模型文件：把它声明为测试输入，避免构建缓存在模型缺失时复用旧结果。
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree("src/main/assets/maia")).withPropertyName("maiaModel").optional()
+}
