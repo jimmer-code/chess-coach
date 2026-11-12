@@ -117,4 +117,66 @@ class BoardGeometryTest {
         assertNull(geo.squareAt(Offset(geo.boardLeft + 10f, geo.boardBottom + 5f)))
         assertNotNull(geo.squareAt(Offset(geo.boardLeft + 1f, geo.boardTop + 1f)))
     }
+
+    @Test
+    fun obliqueBoardSquashesRowsAndRoundTrips() {
+        val k = 0.7071f
+        for (flipped in listOf(false, true)) {
+            val geo = BoardGeometry(1168, flipped = flipped, headroomSquares = 0.82f, rowScale = k, maxHeightPx = 1100)
+            assertEquals(geo.cell * k, geo.rowPx, 0.001f)
+            assertEquals(geo.rowPx * 8f, geo.boardBottom - geo.boardTop, 0.01f)
+            for (file in 0..7) {
+                for (rank in 0..7) {
+                    val square = squareName(file, rank)
+                    assertEquals(square, geo.squareAt(geo.squareCenter(square)), "flipped=$flipped $square")
+                    // 平面坐标压扁后正好落在屏幕格子中心。
+                    val plane = geo.planeCenter(square)
+                    val screenY = geo.planePivot.y + (plane.y - geo.planePivot.y) * k
+                    assertEquals(geo.squareCenter(square).y, screenY, 0.01f)
+                }
+            }
+            // 正面厚度在下框带下面，整块不出组件。
+            assertTrue(geo.edgePx > 0f)
+            assertTrue(geo.edgeBottom <= 1100f + 0.5f)
+        }
+    }
+
+    @Test
+    fun obliqueBoardFillsWidthAndLeavesRoomAbove() {
+        // 外屏宽 1168、高度富余：宽度占满，棋盘贴底，头顶不伸出组件。
+        val geo = BoardGeometry(1168, headroomSquares = 0.82f, rowScale = 0.7071f, maxHeightPx = 1200)
+        assertTrue(geo.sideInset <= BoardGeometry.MAX_SIDE_INSET_PX + 0.5f)
+        assertEquals(1200f, geo.edgeBottom, 1f)
+        assertEquals(0f, geo.topOverflowPx)
+        assertTrue(geo.contentHeightPx < 1200f)
+        // 居中时上下空白一样多。
+        val centered = BoardGeometry(1168, headroomSquares = 0.82f, rowScale = 0.7071f, maxHeightPx = 1200, verticalBias = 0.5f)
+        assertEquals(1200f - centered.edgeBottom, centered.headTopY, 1f)
+    }
+
+    @Test
+    fun obliqueBoardShrinksToHeight() {
+        // 横屏内屏：高度不够时按高度缩，头顶最多伸出 0.55 格。
+        val geo = BoardGeometry(1600, headroomSquares = 0.82f, rowScale = 0.7071f, maxHeightPx = 900)
+        assertTrue(geo.boardSizePx < 1600 * 0.9f)
+        assertTrue(geo.topOverflowPx <= 0.55f * geo.cellPx + 1f)
+        assertTrue(geo.edgeBottom <= 900.5f)
+    }
+
+    @Test
+    fun tapOnTallPieceBodyPicksThatPiece() {
+        val geo = BoardGeometry(1000, headroomSquares = 0.82f, rowScale = 0.7071f, maxHeightPx = 1000)
+        // e1 的王（1.43 格高）身子盖住 e2 的下半格：点在那里算王。
+        val e2 = geo.squareCenter("e2")
+        val heights = mapOf("e1" to 1.43f)
+        assertEquals("e1", geo.pieceAt(e2 + Offset(0f, geo.rowPx * 0.3f)) { heights[it] })
+        // 空的地方不算任何子。
+        assertNull(geo.pieceAt(geo.squareCenter("a5")) { heights[it] })
+        // 前排优先：e1 的王挡在 e2 兵前面，画面上点到的是王。
+        val both = mapOf("e1" to 1.43f, "e2" to 0.88f)
+        assertEquals("e1", geo.pieceAt(geo.squareCenter("e2")) { both[it] })
+        // 开局王不能走（不参与判断），点 e2 就是 e2 兵。
+        val pawnOnly = mapOf("e2" to 0.88f)
+        assertEquals("e2", geo.pieceAt(geo.squareCenter("e2")) { pawnOnly[it] })
+    }
 }

@@ -16,7 +16,10 @@ import kotlinx.coroutines.flow.StateFlow
 interface CoachController {
     val state: StateFlow<CoachUiState>
 
-    /** 提示：一次直接给出当前最好的一步（棋盘上画 HINT 箭头 + 一句原因）。轮到对手、对局结束、OFF 档时无效果。 */
+    /**
+     * 提示：第一次直接给出当前最好的一步（棋盘上画 HINT 箭头 + 一句原因）；提示还开着时再点，
+     * 在几步差不多好的走法之间轮换（只有一步好棋时会说明）。轮到对手、对局结束、OFF 档时无效果。
+     */
     fun requestHint()
 
     /** 收起提示（人方走子后控制器也会自动收起）。 */

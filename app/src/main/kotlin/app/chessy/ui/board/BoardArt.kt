@@ -22,7 +22,8 @@ import kotlin.math.roundToInt
  *
  * 规则见 art/README.md 的「App 素材约定」：
  * 棋子缩放到宽 = widthSquares × 格宽，图上 (anchorX, anchorY) 落在（格子中心 x，
- * 格子上沿 + anchorYInSquare × 格宽）；阴影用同一变换先画。
+ * 格子上沿 + anchorYInSquare × 行高）；行高 = rowScale × 格宽（45° 正交时 sin45°）。
+ * 阴影用同一变换先画。
  */
 
 @Serializable
@@ -44,6 +45,8 @@ internal data class SpriteSpec(
     val height: Int,
     val widthSquares: Float,
     val anchorYInSquare: Float,
+    /** 棋盘面竖向压扁比例（= sin 仰角）；旧素材没有这个字段时是 1（俯视棋盘）。 */
+    val rowScale: Float = 1f,
 )
 
 @Serializable
@@ -65,7 +68,9 @@ internal data class PieceSpec(
 internal class SkinMetrics(
     val spec: SkinSpec,
     val visibleHeadroomSquares: Float,
-)
+) {
+    val rowScale: Float get() = spec.sprite.rowScale
+}
 
 internal object SkinMetricsCache {
     private val entries = HashMap<String, SkinMetrics>()
@@ -106,7 +111,7 @@ internal suspend fun loadSkinMetrics(context: Context, skin: BoardSkin): SkinMet
             thumb.recycle()
             val sourceTop = bounds.top.toFloat() * sprite.height / thumb.height
             val topAboveAnchor = (piece.anchorY - sourceTop) / sprite.height * spriteHeightSquares
-            val head = topAboveAnchor - sprite.anchorYInSquare
+            val head = topAboveAnchor - sprite.anchorYInSquare * sprite.rowScale
             if (head > maxHead) maxHead = head
         }
         SkinMetrics(spec, maxHead.coerceAtLeast(0f)).also { SkinMetricsCache.put(skin, it) }
@@ -180,9 +185,13 @@ class BoardArt(
     val spriteWidthPx: Int,
     val spriteHeightPx: Int,
     val anchorYInSquare: Float,
+    val rowScale: Float,
     val sprites: Map<Char, PieceSprite>,
 ) {
     val boardSizePx: Int get() = cellPx * 8
+
+    /** 压扁后的棋盘图高度（像素）。 */
+    val boardHeightPx: Int get() = board.height
 
     /** 找不到某个棋子时退回兵图，保证界面不空。 */
     fun sprite(piece: Char): PieceSprite? = sprites[piece] ?: sprites[if (piece.isUpperCase()) 'P' else 'p']
@@ -242,9 +251,11 @@ internal suspend fun loadBoardArt(context: Context, skin: BoardSkin, cellPx: Int
         val spriteH = (spriteW * spec.sprite.height.toFloat() / spec.sprite.width).roundToInt().coerceAtLeast(8)
 
         val boardPx = (cellPx * 8).coerceAtLeast(8)
+        // 俯视的棋盘图直接竖向压扁成 45° 正交下的样子（正交投影下就是一个仿射压缩）。
+        val boardH = (boardPx * spec.sprite.rowScale).roundToInt().coerceAtLeast(8)
         val board = decodeScaled(
             context, "$dir/${spec.board.file}",
-            spec.board.size.coerceAtLeast(1), spec.board.size.coerceAtLeast(1), boardPx, boardPx,
+            spec.board.size.coerceAtLeast(1), spec.board.size.coerceAtLeast(1), boardPx, boardH,
         ).asImageBitmap()
 
         val scaleX = spriteW.toFloat() / spec.sprite.width
@@ -295,6 +306,7 @@ internal suspend fun loadBoardArt(context: Context, skin: BoardSkin, cellPx: Int
             spriteWidthPx = spriteW,
             spriteHeightPx = spriteH,
             anchorYInSquare = spec.sprite.anchorYInSquare,
+            rowScale = spec.sprite.rowScale,
             sprites = sprites,
         ).also { BoardArtCache.put(it) }
     }

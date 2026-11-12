@@ -143,7 +143,8 @@ private fun MiniBoard() {
         color = p.frame,
         shape = RoundedCornerShape(14.dp),
         shadowElevation = 3.dp,
-        modifier = Modifier.size(122.dp),
+        // 45° 棋盘横长，装饰框也跟着扁一点。
+        modifier = Modifier.size(122.dp, 104.dp),
     ) {
         ChessBoard(
             fen = DECORATION_FEN,

@@ -386,14 +386,13 @@ private fun CompactGame(
             }
         }
         OpponentBar(state, Modifier.height(42.dp))
-        BoxWithConstraints(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val side = minOf(maxWidth, maxHeight)
+        // 45° 棋盘横长：占满宽度，贴着下面的局势条放，上方给后排棋子的头留空。
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             ChessBoard(
                 fen = state.fen,
-                modifier = Modifier.size(side).testTag("board"),
+                modifier = Modifier.fillMaxSize().testTag("board"),
+                // 棋盘模式下面没有教练区，往中间挪一点，不让上方空一大片。
+                verticalBias = if (focus) 0.7f else 1f,
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
                 lastMove = state.lastMove,
@@ -484,15 +483,15 @@ private fun WideGame(
     val p = chessyPalette()
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        // 普通：面板 320dp + 局势条 16dp 的槽位，内屏横放棋盘约 491dp。
-        // 棋盘模式：面板只留对手 / 自己 / 提示 / 按钮，压到够用（≥220dp），棋盘按高度撑满（约 584dp）。
-        val boardSide = if (focus) minOf(maxHeight, maxWidth - 220.dp - 16.dp) else minOf(maxWidth - 320.dp - 16.dp, maxHeight)
-        val panelWidth = if (focus) minOf(320.dp, maxWidth - boardSide - 16.dp) else 320.dp
+        // 普通：面板 320dp + 局势条 16dp 的槽位，剩下的宽度全给棋盘（45° 棋盘横长，内屏横放约 540dp 宽）。
+        // 棋盘模式：面板只留对手 / 自己 / 提示 / 按钮，压到 240dp，棋盘再宽一圈。
+        val panelWidth = if (focus) 240.dp else 320.dp
 
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             ChessBoard(
                 fen = state.fen,
-                modifier = Modifier.size(boardSide).testTag("board"),
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("board"),
+                verticalBias = 0.5f,
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
                 lastMove = state.lastMove,
@@ -510,7 +509,7 @@ private fun WideGame(
                 EvalBarVertical(
                     eval = coach.eval,
                     humanColor = state.humanColor,
-                    modifier = Modifier.width(8.dp).height(boardSide * 0.94f),
+                    modifier = Modifier.width(8.dp).fillMaxHeight(0.72f),
                 )
             } else {
                 Spacer(Modifier.width(8.dp))

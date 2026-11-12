@@ -117,8 +117,11 @@ class RealCoachController(
 
     // ---- 界面状态（非来自 game.state 的部分）----
     private var hintOn = false
+    /** 同一局面里第几次点提示（0 = 第一次，给最好的一步；之后在几个好选择之间轮换）。 */
+    private var hintCycle = 0
     private var hintPlanFor: String? = null
     private var hintPlan: HintPlan? = null
+    private var hintPrefix = ""
     private var whyView: WhyView? = null
     private var whyJob: Job? = null
     private var ruleCardView: RuleCard? = null
@@ -161,14 +164,15 @@ class RealCoachController(
         if (g.config.assist == AssistLevel.OFF || g.phase != Phase.HUMAN_TO_MOVE ||
             g.result != GameResult.ONGOING
         ) return
-        if (hintOn) return
-        hintOn = true
+        // 已经在显示提示：再点一次换一个好选择（要 MultiPV 3 的分析，第一次换的时候才算）。
+        if (hintOn) hintCycle++ else hintOn = true
         pumpAnalyses()
         publish(g)
     }
 
     override fun dismissHint() {
         hintOn = false
+        hintCycle = 0
         publish(game.state.value)
     }
 
@@ -252,7 +256,7 @@ class RealCoachController(
         whyJob?.cancel(); whyJob = null
         gameId = -1L
         fens.clear(); keys.clear(); moveFacts.clear(); verdicts.clear()
-        hintOn = false; hintPlanFor = null; hintPlan = null
+        hintOn = false; hintCycle = 0; hintPlanFor = null; hintPlan = null
         whyView = null; ruleCardView = null
         lastOpening = null; branchesDone = null; branchesView = emptyList()
     }
@@ -308,6 +312,7 @@ class RealCoachController(
 
     private fun dismissHintInternal() {
         hintOn = false
+        hintCycle = 0
         hintPlanFor = null
         hintPlan = null
     }
@@ -329,6 +334,10 @@ class RealCoachController(
         val nodes = if (hot) nodesPerPosition / 2 else nodesPerPosition
         val curKey = keys.lastOrNull() ?: return out
         out["$curKey#mpv1"] = SfTask(g.fen, nodes, 1)
+        // 第二次点提示起要几个候选：同一局面再跑一遍 MultiPV 3（节点数一样，三条线分着用）
+        if (hintOn && hintCycle > 0 && g.phase == Phase.HUMAN_TO_MOVE) {
+            out["$curKey#mpv3"] = SfTask(g.fen, nodes, 3)
+        }
         for (i in g.moves.indices) {
             if (!g.moves[i].byHuman || i in verdicts) continue
             val bk = "${keys[i]}#mpv1"
@@ -492,15 +501,55 @@ class RealCoachController(
 
     private fun hintPlan(g: GameUiState): HintPlan? {
         val curKey = keys.lastOrNull() ?: return null
-        // 提示直接用当前局面的后台分析（通常人方开始想时已经算好），一次给出答案
-        val usedKey = "$curKey#mpv1"
-        if (hintPlanFor == usedKey) return hintPlan
-        val a = cache[usedKey] ?: return null
+        // 第一次：直接用当前局面的后台分析（通常人方开始想时已经算好），一次给出答案
+        val a = cache["$curKey#mpv1"] ?: return null
         val best = a.bestMove.ifEmpty { a.lines.firstOrNull()?.moves?.firstOrNull() } ?: return null
-        val p = runCatching { Hints.plan(g.fen, best) }.getOrNull() ?: return null
+        var move = best
+        var line = a.lines.firstOrNull()
+        var prefix = ""
+        if (hintCycle > 0) {
+            // 之后：在"差不多一样好"的几步之间轮换；MultiPV 3 还没算完就先等着
+            val multi = cache["$curKey#mpv3"] ?: return null
+            val good = goodCandidates(multi)
+            if (good.size <= 1) {
+                prefix = "几乎只有这步好，别的都吃亏。"
+                line = good.firstOrNull() ?: line
+                move = line?.moves?.firstOrNull() ?: best
+            } else {
+                val i = hintCycle % good.size
+                line = good[i]
+                move = line.moves.first()
+                prefix = if (i == 0) "最好（1/${good.size}）：" else "备选 ${i + 1}/${good.size}："
+            }
+        }
+        val usedKey = "$curKey#$move#$prefix"
+        if (hintPlanFor == usedKey) return hintPlan
+        val p = runCatching { Hints.plan(g.fen, move) }.getOrNull() ?: return null
+        val mate = line?.mateIn?.takeIf { it > 0 }
+        val reason = buildString {
+            append(prefix)
+            append(p.reason)
+            if (mate != null) append(if (mate == 1) "" else "照着走下去 $mate 步之内能将死。")
+        }
         hintPlanFor = usedKey
-        hintPlan = p
-        return p
+        hintPlan = p.copy(reason = reason)
+        return hintPlan
+    }
+
+    /**
+     * MultiPV 里和最好那步"差不多好"的线：胜率差 ≤ 7%，或者已经大优（≥ 90%）时仍然大优。
+     * 被将死的线、还没出分的线不算。第一条永远是最好的那步。
+     */
+    private fun goodCandidates(r: SfResult): List<SfLine> {
+        val lines = r.lines.filter { it.moves.isNotEmpty() && (it.scoreCp != null || it.mateIn != null) }
+        val top = lines.firstOrNull() ?: return emptyList()
+        val wTop = WinChance.fromLine(top)
+        return lines.filterIndexed { i, l ->
+            if (i == 0) return@filterIndexed true
+            if ((l.mateIn ?: 1) < 0) return@filterIndexed false
+            val w = WinChance.fromLine(l)
+            w >= wTop - 0.07 || (wTop >= 0.90 && w >= 0.90)
+        }.distinctBy { it.moves.first() }
     }
 
     // ---------- 开局 ----------

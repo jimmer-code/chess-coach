@@ -44,9 +44,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import kotlinx.coroutines.delay
-import kotlin.math.min
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -64,6 +63,8 @@ fun ChessBoard(
     legalMoves: Map<String, List<String>> = emptyMap(),
     overlay: BoardOverlay = BoardOverlay.NONE,
     showCoordinates: Boolean = true,
+    /** 组件比棋盘高时棋盘放哪：1 = 贴底（默认，头顶朝上方留空），0.5 = 居中。 */
+    verticalBias: Float = 1f,
     onMove: (uci: String) -> Unit = {},
     onIllegalDrop: () -> Unit = {},
     onPieceLifted: (square: String) -> Unit = {},
@@ -154,13 +155,18 @@ fun ChessBoard(
     }
 
     BoxWithConstraints(modifier) {
-        val side = when {
-            maxWidth.value.isFinite() && maxHeight.value.isFinite() -> min(maxWidth, maxHeight)
+        // 45° 棋盘是横长的：宽度优先占满，高度用给的（不限高时按内容高）。
+        val widthDp = when {
             maxWidth.value.isFinite() -> maxWidth
-            maxHeight.value.isFinite() -> maxHeight
+            maxHeight.value.isFinite() -> maxHeight * 1.25f
             else -> 320.dp
         }
-        val sidePx = with(density) { side.toPx() }.roundToInt().coerceAtLeast(8)
+        val widthPx = with(density) { widthDp.toPx() }.roundToInt().coerceAtLeast(8)
+        val boundedHeightPx = if (maxHeight.value.isFinite()) {
+            with(density) { maxHeight.toPx() }.roundToInt().coerceAtLeast(8)
+        } else {
+            null
+        }
 
         // 先量 skin.json 里棋子可见头顶的高度；素材图再按算出来的格子像素后台解码。
         // 换 35° 原型素材（widthSquares / anchorYInSquare 变了）时几何自动跟着变。
@@ -177,18 +183,28 @@ fun ChessBoard(
         } else {
             BoardGeometry.FRAME_NO_COORDS
         }
-        val geometry = remember(sidePx, flipped, headroom, frameSide) {
-            BoardGeometry(
-                componentPx = sidePx,
+        val rowScale = metricsState.value?.rowScale ?: BoardGeometry.DEFAULT_ROW_SCALE
+        val geometry = remember(widthPx, boundedHeightPx, flipped, headroom, frameSide, rowScale, verticalBias) {
+            fun build(heightPx: Int) = BoardGeometry(
+                componentPx = widthPx,
                 flipped = flipped,
                 headroomSquares = headroom,
                 frameLeftSquares = frameSide,
                 frameBottomSquares = frameSide,
                 frameTopSquares = BoardGeometry.FRAME_TOP,
                 frameRightSquares = BoardGeometry.FRAME_RIGHT,
+                rowScale = rowScale,
+                maxHeightPx = heightPx,
+                verticalBias = verticalBias,
             )
+            if (boundedHeightPx != null) {
+                build(boundedHeightPx)
+            } else {
+                build(ceil(build(widthPx * 2).contentHeightPx).toInt().coerceAtLeast(8))
+            }
         }
         val cellPx = geometry.cellPx
+        val heightDp = with(density) { geometry.maxHeightPx.toDp() }
 
         val artState = produceState<BoardArt?>(
             initialValue = BoardArtCache.peek(skin, cellPx),
@@ -236,7 +252,9 @@ fun ChessBoard(
         val fade = (derived as? DerivedState.Fade)?.fade
         val basePosition = pending?.predicted ?: position
 
-        val style = remember(cellPx, sidePx) { BoardRenderStyle(cellPx, sidePx) }
+        val style = remember(cellPx, widthPx, geometry.maxHeightPx) {
+            BoardRenderStyle(cellPx, widthPx, geometry.maxHeightPx)
+        }
         val measurer = rememberTextMeasurer()
         val coords = remember(cellPx, showCoordinates) {
             if (showCoordinates) buildCoordLayouts(measurer, cellPx, density) else null
@@ -247,7 +265,7 @@ fun ChessBoard(
         }
         val checkBrush = remember(checkSquare, geometry, colors) {
             checkSquare?.takeIf { squareIndex(it) >= 0 }?.let { square ->
-                val center = geometry.squareCenter(square)
+                val center = geometry.planeCenter(square)
                 Brush.radialGradient(
                     0f to colors.check,
                     0.55f to colors.check.copy(alpha = colors.check.alpha * 0.55f),
@@ -273,13 +291,41 @@ fun ChessBoard(
             null
         }
 
+        val latestArt = rememberUpdatedState(art)
+
+        /**
+         * 点在哪一格：已选中棋子时先认平面上的合法目标格；否则立体棋子盖住后一格的部分
+         * 按"点中这个子"算（能走的子、或已选子能吃的子）；都不是才按平面格子。
+         */
+        fun pick(position: Offset): String? {
+            val flat = geometry.squareAt(position)
+            val moves = latestLegal.value
+            val selected = selectedState.value
+            val targets = selected?.let { from ->
+                moves[from].orEmpty().filter { it.length >= 4 }.map { it.substring(2, 4) }.toSet()
+            }.orEmpty()
+            if (flat != null && flat in targets) return flat
+            val board = latestPosition.value
+            val sprites = latestArt.value
+            val hit = geometry.pieceAt(position) { square ->
+                val piece = board.pieceAt(square)
+                if (piece == '.' || (square !in moves && square !in targets)) {
+                    null
+                } else {
+                    sprites?.sprite(piece)?.heightSquares?.takeIf { it > 0f } ?: 1f
+                }
+            }
+            return hit ?: flat
+        }
+
+        Box(Modifier.size(widthDp, heightDp)) {
         Canvas(
             Modifier
-                .size(side)
+                .matchParentSize()
                 .pointerInput(geometry) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val startSquare = geometry.squareAt(down.position)
+                        val startSquare = pick(down.position)
                         var tapFrom: String? = null
                         var tapTo: String? = null
                         var dragging = false
@@ -400,6 +446,7 @@ fun ChessBoard(
                 },
             )
         }
+        }
     }
 }
 
@@ -430,9 +477,13 @@ private fun PromotionOverlay(
     val cell = geometry.cellPx
     val column = geometry.screenColumn(state.to)
     val row = geometry.screenRow(state.to)
-    val startRow = if (row <= 3) row else row - 3
     val x = geometry.boardLeft + column * cell
-    val y = geometry.boardTop + startRow * cell
+    // 选择器每项一格宽一格高（不压扁）；在上半盘从目标格往下排，下半盘从目标格底往上排。
+    val y = if (row <= 3) {
+        geometry.boardTop + row * geometry.rowPx
+    } else {
+        geometry.boardTop + (row + 1) * geometry.rowPx - 4 * cell
+    }
     val cellDp = with(density) { cell.toDp() }
     val shape = RoundedCornerShape(6.dp)
     // 裁切后的棋子占每格约 80% 高（上下各留 10%），横向留 6% 余量。

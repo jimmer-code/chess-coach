@@ -376,7 +376,7 @@ class RealCoachControllerTest {
     // ---------- 提示（点一次给答案）----------
 
     @Test
-    fun `hint - one tap gives arrow and reason, auto dismiss`() = runTest {
+    fun `hint - one tap gives arrow and reason, more taps cycle good moves, auto dismiss`() = runTest {
         val engine = FakeCoachEngine()
         val game = newGame(FakeEngineHost(preferred = listOf("e7e5")))
         val coach = newCoach(game, engine)
@@ -385,7 +385,11 @@ class RealCoachControllerTest {
         engine.resultFor = { f ->
             if (f == target) SfResult(
                 "g1f3",
-                listOf(SfLine(listOf("g1f3", "b8c6", "f1b5"), 40, null, 22)), 1_000_000, 800,
+                listOf(
+                    SfLine(listOf("g1f3", "b8c6", "f1b5"), 40, null, 22),
+                    SfLine(listOf("b1c3", "g8f6"), 25, null, 22),
+                    SfLine(listOf("d1h5", "b8c6"), -180, null, 22),
+                ), 1_000_000, 800,
             ) else sfResult("a2a3", 0)
         }
         game.newGame(config())
@@ -404,8 +408,16 @@ class RealCoachControllerTest {
         // 提示不另跑 MultiPV，直接用后台分析
         assertEquals(0, engine.calls.count { it.multiPv > 1 })
 
-        coach.requestHint()   // 再点无变化
-        assertEquals(hint, coach.state.value.hint)
+        // 再点：跑一次 MultiPV 3，换成另一个差不多好的走法（Qh5 差太多，不进候选）
+        coach.requestHint(); advanceUntilIdle()
+        assertEquals(1, engine.calls.count { it.multiPv == 3 })
+        val second = coach.state.value
+        assertTrue("Nc3" in second.hint!!.text, "第二次该换成 Nc3，实际 ${second.hint!!.text}")
+        assertTrue(second.overlay.arrows.any { it.kind == MarkKind.HINT && it.from == "b1" && it.to == "c3" })
+        // 第三次：只有两个好选择，轮回最好的那步；不再重算
+        coach.requestHint(); advanceUntilIdle()
+        assertTrue("Nf3" in coach.state.value.hint!!.text)
+        assertEquals(1, engine.calls.count { it.multiPv == 3 })
 
         game.play("g1f3"); advanceUntilIdle()
         assertNull(coach.state.value.hint, "人方走子后提示应收起")

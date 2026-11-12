@@ -23,6 +23,7 @@
 """
 
 import json
+import math
 import os
 
 import numpy as np
@@ -46,7 +47,7 @@ MARGIN = dict(left=0.20, right=0.26, top=0.10, bottom=0.34)
 # 渲染出来的投影会一直拖到画布右下角，直接导出去会被裁成硬边；这里用
 # 以底座锚点为中心的椭圆径向遮罩把它改造成柔和的接触阴影。
 SHADOW_RX = 0.50             # 椭圆横向半径（格），会被画布剩余空间自动收窄
-SHADOW_RY = 0.40             # 椭圆纵向半径（格）
+SHADOW_RY = 0.36             # 椭圆纵向半径（格）：45° 下圆形接触阴影看上去是 0.5 × sin45
 SHADOW_OX = 0.06             # 椭圆中心往右下偏一点（格）：投影比接触阴影略长
 SHADOW_OY = 0.04
 SHADOW_FALLOFF = 0.27        # 从最浓到 0 的过渡宽度（格），任务要求 ≥ 0.25
@@ -57,10 +58,10 @@ BOARD_QUALITY = 90
 PIECE_QUALITY = 92
 ALPHA_QUALITY = 100
 
-# 底座中心落在格子里的位置（0 = 格子上沿，1 = 下沿）。
-# 取 0.54 = 原型（T-4 的 art/previews/a/）里底座画在格子中心再往下 0.04 格；
-# 35° 下底座椭圆高约 0.41 格，0.54 时占 0.335~0.745，不出格。
-ANCHOR_Y_IN_SQUARE = 0.54
+# 底座中心落在格子里的位置（0 = 格子上沿，1 = 下沿，单位是压扁后的行高）。
+# 45° 正交下棋盘和棋子是同一个投影，底座中心就该正好在格子中心。
+# （35° 透视那版取 0.54，是为了凑俯视棋盘，见 git 历史。）
+ANCHOR_Y_IN_SQUARE = 0.5
 
 PIECE_KEYS = ["wK", "wQ", "wR", "wB", "wN", "wP",
               "bK", "bQ", "bR", "bB", "bN", "bP"]
@@ -164,6 +165,8 @@ def main():
         with open(os.path.join(src, "pieces", "anchors.json")) as f:
             meta = json.load(f)
         pps = meta["pxPerSquare"]
+        # 棋盘图是俯视渲染的；App 把它竖向压 sin(仰角) 就和正交相机看到的一致。
+        row_scale = math.sin(math.radians(meta["camera"]["elevationDeg"]))
         ax0, ay0 = meta["pieces"]["wK"]["anchor"]
 
         pieces = {k: Image.open(
@@ -237,6 +240,7 @@ def main():
                 "height": out_h,
                 "widthSquares": round(width_squares, 4),
                 "anchorYInSquare": ANCHOR_Y_IN_SQUARE,
+                "rowScale": round(row_scale, 4),
             },
             "pieces": entry,
             "colors": COLORS[skin],

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -37,9 +38,10 @@ import kotlin.math.roundToInt
  * 棋盘的绘制层。所有会变的东西（动画进度、pulse）都在 draw 里读，
  * 静态重组不会因为动画每帧重跑 composition；没有动画时没有 snapshot 读变化，Canvas 不重绘。
  *
- * 绘制顺序（和 task 一致）：背景 → 边框 → 棋盘图 → 格子染色 / 选中 / 将军光晕（棋子下面）
- * → 幽灵子 → 棋子（先所有阴影，再按屏幕行从上到下）→ 吃子淡出 / 走子动画
- * → 合法落点 → 拖拽落点提示 → 箭头（棋子上面）→ 坐标。
+ * 绘制顺序：边框 + 正面厚度 → 棋盘图 → **棋盘面图层**（格子染色 / 选中 / 将军光晕 /
+ * 合法落点 / 拖拽落点 / 箭头，平面坐标画、整体竖向压扁）→ 幽灵子 → 棋子（先所有阴影，
+ * 再按屏幕行从远到近）→ 吃子淡出 / 走子动画 / 拖拽 → 坐标 → 格子名标签。
+ * 箭头像真的画在棋盘上一样从棋子下面过（chess.com 3D 棋盘也是这样），不会穿过棋子。
  */
 
 /** 仅性能自测用：打开后统计 Canvas 的 draw 次数（默认关闭）。 */
@@ -90,16 +92,17 @@ data class PromotionState(
 class ArrowVisual(val line: Path, val head: Path, val color: Color)
 
 /** 箭头的线宽、圆点半径等等，按格子像素算一次。 */
-class BoardRenderStyle(cellPx: Int, componentPx: Int) {
+class BoardRenderStyle(cellPx: Int, widthPx: Int, heightPx: Int) {
     val cell = cellPx.toFloat()
-    val arrowStroke = Stroke(width = cell * 0.18f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val arrowStroke = Stroke(width = cell * 0.20f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     val ringStroke = Stroke(width = cell * 0.055f)
     val targetStroke = Stroke(width = cell * 0.035f)
     val targetCorner = CornerRadius(cell * 0.10f)
     val dotRadius = cell * 0.11f
     val ringRadius = cell * 0.43f
     val checkRadius = cell * 0.78f
-    val layerBounds = Rect(0f, 0f, componentPx.toFloat(), componentPx.toFloat())
+    // 箭头图层在平面坐标里（竖向没压扁），高度按压扁前放大，留足余量。
+    val layerBounds = Rect(0f, -heightPx.toFloat(), widthPx.toFloat(), heightPx * 2f)
     val arrowPaint = Paint()
 }
 
@@ -127,7 +130,7 @@ fun buildSquareLabels(measurer: TextMeasurer, cellPx: Int, density: Density): Sq
     return SquareLabels((0..63).map { measurer.measure(squareName(it % 8, it / 8), style) })
 }
 
-/** 建箭头：普通着法直线；马走 L 形折线，拐角用二次贝塞尔圆滑。 */
+/** 建箭头（平面坐标）：普通着法直线；马走 L 形折线，拐角用二次贝塞尔圆滑。 */
 fun buildArrowVisuals(
     arrows: List<BoardArrow>,
     geometry: BoardGeometry,
@@ -139,9 +142,9 @@ fun buildArrowVisuals(
     for (arrow in arrows) {
         if (squareIndex(arrow.from) < 0 || squareIndex(arrow.to) < 0 || arrow.from == arrow.to) continue
         val points = if (isKnightMove(arrow.from, arrow.to)) {
-            knightPathSquares(arrow.from, arrow.to).map { geometry.squareCenter(it) }
+            knightPathSquares(arrow.from, arrow.to).map { geometry.planeCenter(it) }
         } else {
-            listOf(geometry.squareCenter(arrow.from), geometry.squareCenter(arrow.to))
+            listOf(geometry.planeCenter(arrow.from), geometry.planeCenter(arrow.to))
         }
         if (points.size < 2) continue
         val firstDir = normalize(points[1] - points[0])
@@ -225,21 +228,31 @@ fun DrawScope.drawBoardScene(
     drawRect(
         color = colors.frameEdge.copy(alpha = 0.55f),
         topLeft = Offset(geometry.boardLeft, geometry.boardTop),
-        size = Size(geometry.boardSizePx.toFloat(), geometry.boardSizePx.toFloat()),
+        size = Size(geometry.boardSizePx.toFloat(), geometry.boardHeightPx),
         style = Stroke(width = 1f),
     )
 
-    drawSquareTints(geometry, colors, selected, lastMove, overlay.marks, pulse)
-    if (checkSquare != null && checkBrush != null) {
-        val cell = geometry.cellPx.toFloat()
-        val topLeft = geometry.squareTopLeft(checkSquare)
-        clipRect(topLeft.x, topLeft.y, topLeft.x + cell, topLeft.y + cell) {
-            drawCircle(
-                brush = checkBrush,
-                radius = style.checkRadius,
-                center = geometry.squareCenter(checkSquare),
-            )
+    // 棋盘面图层：平面坐标画，竖向压扁到 45° 正交。
+    withTransform({ scale(1f, geometry.rowScale, pivot = geometry.planePivot) }) {
+        drawSquareTints(geometry, colors, selected, lastMove, overlay.marks, overlay.arrows, pulse)
+        if (checkSquare != null && checkBrush != null) {
+            val cell = geometry.cellPx.toFloat()
+            val topLeft = geometry.planeTopLeft(checkSquare)
+            clipRect(topLeft.x, topLeft.y, topLeft.x + cell, topLeft.y + cell) {
+                drawCircle(
+                    brush = checkBrush,
+                    radius = style.checkRadius,
+                    center = geometry.planeCenter(checkSquare),
+                )
+            }
         }
+        if (selected != null) {
+            drawLegalHints(geometry, colors, basePosition, selected, legalMoves, style)
+        }
+        if (drag != null && drag.moved) {
+            drawDragTarget(geometry, colors, drag, legalMoves, style)
+        }
+        drawArrows(arrows, style)
     }
 
     drawGhosts(art, geometry, overlay.ghosts)
@@ -261,15 +274,6 @@ fun DrawScope.drawBoardScene(
         drawDragPiece(art, geometry, drag, basePosition.pieceAt(drag.from), dragReturn)
     }
 
-    if (selected != null) {
-        drawLegalHints(geometry, colors, basePosition, selected, legalMoves, style)
-    }
-    if (drag != null && drag.moved) {
-        drawDragTarget(geometry, colors, drag, legalMoves, style)
-    }
-
-    drawArrows(arrows, style)
-
     if (showCoordinates && coords != null) {
         drawCoordinates(geometry, colors, coords)
     }
@@ -286,6 +290,20 @@ private fun DrawScope.drawBoardFrame(geometry: BoardGeometry, colors: BoardColor
     val bottom = geometry.frameOuterBottom
     if (right <= left || bottom <= top) return
     val corner = CornerRadius((geometry.frameTopPx * 0.7f).coerceAtLeast(1f))
+    // 正面厚度：外框下沿再往下露一条更深的木板侧面，上亮下暗。
+    if (geometry.edgePx >= 1f) {
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                0f to lerpColor(colors.frameBand, colors.frameEdge, 0.45f),
+                1f to colors.frameEdge,
+                startY = bottom - corner.y,
+                endY = geometry.edgeBottom,
+            ),
+            topLeft = Offset(left, bottom - corner.y),
+            size = Size(right - left, geometry.edgeBottom - bottom + corner.y),
+            cornerRadius = corner,
+        )
+    }
     drawRoundRect(
         color = colors.frameBand,
         topLeft = Offset(left, top),
@@ -303,9 +321,9 @@ private fun DrawScope.drawBoardFrame(geometry: BoardGeometry, colors: BoardColor
 
 private fun DrawScope.drawBoardImage(art: BoardArt, geometry: BoardGeometry) {
     val dst = IntOffset(geometry.boardLeft.roundToInt(), geometry.boardTop.roundToInt())
-    val dstSize = IntSize(art.boardSizePx, art.boardSizePx)
+    val dstSize = IntSize(geometry.boardSizePx, geometry.boardHeightPx.roundToInt())
     if (geometry.flipped) {
-        rotate(180f, pivot = Offset(geometry.boardLeft + geometry.boardSizePx / 2f, geometry.boardTop + geometry.boardSizePx / 2f)) {
+        rotate(180f, pivot = Offset(geometry.boardLeft + geometry.boardSizePx / 2f, geometry.boardTop + geometry.boardHeightPx / 2f)) {
             drawImage(art.board, dstOffset = dst, dstSize = dstSize, filterQuality = FilterQuality.Medium)
         }
     } else {
@@ -325,8 +343,8 @@ private fun DrawScope.drawPlaceholderBoard(geometry: BoardGeometry, colors: Boar
             val squareDark = (file + rank) % 2 == 0
             drawRect(
                 color = if (squareDark) dark else light,
-                topLeft = Offset(geometry.boardLeft + col * cell, geometry.boardTop + row * cell),
-                size = Size(cell, cell),
+                topLeft = Offset(geometry.boardLeft + col * cell, geometry.boardTop + row * geometry.rowPx),
+                size = Size(cell, geometry.rowPx),
             )
         }
     }
@@ -338,6 +356,7 @@ private fun DrawScope.drawSquareTints(
     selected: String?,
     lastMove: String?,
     marks: List<SquareMark>,
+    arrows: List<BoardArrow>,
     pulse: State<Float>?,
 ) {
     val cell = geometry.cellPx.toFloat()
@@ -345,17 +364,27 @@ private fun DrawScope.drawSquareTints(
     if (lastMove != null && lastMove.length >= 4) {
         val from = lastMove.substring(0, 2)
         val to = lastMove.substring(2, 4)
-        if (squareIndex(from) >= 0) drawRect(colors.lastMove, geometry.squareTopLeft(from), size)
-        if (squareIndex(to) >= 0) drawRect(colors.lastMove, geometry.squareTopLeft(to), size)
+        if (squareIndex(from) >= 0) drawRect(colors.lastMove, geometry.planeTopLeft(from), size)
+        if (squareIndex(to) >= 0) drawRect(colors.lastMove, geometry.planeTopLeft(to), size)
+    }
+    // 箭头两端的格子淡淡染一下：目标格上站着高子、箭头尖被挡住时也看得出落点。
+    for (arrow in arrows) {
+        val color = colors.markColor(arrow.kind)
+        if (squareIndex(arrow.from) >= 0) {
+            drawRect(color.copy(alpha = color.alpha * 0.45f), geometry.planeTopLeft(arrow.from), size)
+        }
+        if (squareIndex(arrow.to) >= 0) {
+            drawRect(color.copy(alpha = color.alpha * 0.85f), geometry.planeTopLeft(arrow.to), size)
+        }
     }
     for (mark in marks) {
         if (squareIndex(mark.square) < 0) continue
         val color = colors.markColor(mark.kind)
         val alpha = if (mark.pulse && pulse != null) color.alpha * (0.55f + 0.45f * pulse.value) else color.alpha
-        drawRect(color.copy(alpha = alpha), geometry.squareTopLeft(mark.square), size)
+        drawRect(color.copy(alpha = alpha), geometry.planeTopLeft(mark.square), size)
     }
     if (selected != null && squareIndex(selected) >= 0) {
-        drawRect(colors.selected, geometry.squareTopLeft(selected), size)
+        drawRect(colors.selected, geometry.planeTopLeft(selected), size)
     }
 }
 
@@ -393,7 +422,7 @@ private fun DrawScope.drawAllPieces(
                 art = art,
                 sprite = sprite,
                 anchorX = geometry.boardLeft + (col + 0.5f) * cell,
-                anchorY = geometry.boardTop + (row + art.anchorYInSquare) * cell,
+                anchorY = geometry.boardTop + (row + art.anchorYInSquare) * geometry.rowPx,
                 scale = 1f,
                 alpha = alpha,
             )
@@ -412,7 +441,7 @@ private fun DrawScope.drawAllPieces(
             drawSpritePiece(
                 sprite = sprite,
                 anchorX = geometry.boardLeft + (col + 0.5f) * cell,
-                anchorY = geometry.boardTop + (row + art.anchorYInSquare) * cell,
+                anchorY = geometry.boardTop + (row + art.anchorYInSquare) * geometry.rowPx,
                 scale = 1f,
                 alpha = alpha,
             )
@@ -517,7 +546,7 @@ private fun DrawScope.drawGhosts(art: BoardArt?, geometry: BoardGeometry, ghosts
             art = art,
             piece = ghost.piece,
             anchorX = topLeft.x + cell / 2f,
-            anchorY = topLeft.y + art.anchorYInSquare * cell,
+            anchorY = topLeft.y + art.anchorYInSquare * geometry.rowPx,
             scale = 1f,
             alpha = 0.45f,
             shadowAlpha = 0.20f,
@@ -531,7 +560,7 @@ private fun DrawScope.drawMoveAnimation(art: BoardArt?, geometry: BoardGeometry,
     val p = anim.slide.value.coerceIn(0f, 1f)
     val settle = anim.settle.value.coerceIn(0f, 1f)
     val cell = geometry.cellPx.toFloat()
-    val anchorOffset = (art.anchorYInSquare - 0.5f) * cell
+    val anchorOffset = (art.anchorYInSquare - 0.5f) * geometry.rowPx
 
     // 被吃的子淡出并轻微缩小（吃过路兵时在旁边的格子）。
     val captured = move.captured
@@ -609,7 +638,7 @@ private fun DrawScope.drawDragPiece(
     }
     // 拿起：阴影留在原格、变大变淡；棋子跟手、放大 1.08、上浮约 0.12 格。
     val topLeft = geometry.squareTopLeft(drag.from)
-    val homeAnchorY = topLeft.y + art.anchorYInSquare * cell
+    val homeAnchorY = topLeft.y + art.anchorYInSquare * geometry.rowPx
     val sprite = art.sprite(piece)
     if (sprite != null) {
         val shadowLeft = home.x - sprite.anchorX * 1.18f
@@ -654,7 +683,7 @@ private fun DrawScope.drawLegalHints(
         if (uci.length < 4) continue
         val to = uci.substring(2, 4)
         if (squareIndex(to) < 0 || !seen.add(to)) continue
-        val center = geometry.squareCenter(to)
+        val center = geometry.planeCenter(to)
         val occupied = position.pieceAt(to) != '.'
         if (occupied) {
             drawCircle(
@@ -693,7 +722,7 @@ private fun DrawScope.drawDragTarget(
     val legal = legalMoves[drag.from]?.any { it.length >= 4 && it.substring(2, 4) == target } == true
     val color = if (legal) colors.hint else colors.threat
     val cell = geometry.cellPx.toFloat()
-    val topLeft = geometry.squareTopLeft(target)
+    val topLeft = geometry.planeTopLeft(target)
     drawRoundRect(
         color = color.copy(alpha = color.alpha * 0.35f),
         topLeft = topLeft,
@@ -710,14 +739,15 @@ private fun DrawScope.drawDragTarget(
 }
 
 /**
- * 箭头画在棋子上面。每个箭头单独 saveLayer，再按箭头颜色的 alpha 合成：
- * 多个箭头叠在一起时不会因为逐段半透明叠加而黑成一团。
+ * 箭头画在棋盘面上（棋子下面）。每个箭头单独 saveLayer，再按箭头颜色的 alpha 合成：
+ * 多个箭头叠在一起时不会因为逐段半透明叠加而黑成一团。在棋子下面可以画得更实一些
+ * （约 2.2 倍于格子染色的 alpha），像马克笔画在木头上。
  */
 private fun DrawScope.drawArrows(arrows: List<ArrowVisual>, style: BoardRenderStyle) {
     if (arrows.isEmpty()) return
     drawIntoCanvas { canvas ->
         for (arrow in arrows) {
-            style.arrowPaint.alpha = arrow.color.alpha
+            style.arrowPaint.alpha = (arrow.color.alpha * 2.2f).coerceIn(0f, 0.85f)
             canvas.saveLayer(style.layerBounds, style.arrowPaint)
             val solid = arrow.color.copy(alpha = 1f)
             drawPath(arrow.line, solid, style = style.arrowStroke)
@@ -740,7 +770,7 @@ private fun DrawScope.drawCoordinates(geometry: BoardGeometry, colors: BoardColo
             color = colors.coordOnFrame,
             topLeft = Offset(
                 leftCenter - layout.size.width / 2f,
-                geometry.boardTop + (row + 0.5f) * cell - layout.size.height / 2f,
+                geometry.boardTop + (row + 0.5f) * geometry.rowPx - layout.size.height / 2f,
             ),
         )
     }
@@ -776,7 +806,8 @@ private fun DrawScope.drawSquareLabels(
     val padY = cell * 0.03f
     val corner = CornerRadius(cell * 0.06f)
     val border = (cell * 0.012f).coerceAtLeast(1f)
-    val maxLeft = geometry.componentPx.toFloat()
+    val maxLeft = size.width
+    val maxTop = size.height
 
     fun drawBadge(layout: TextLayoutResult, left: Float, top: Float) {
         val w = layout.size.width + padX * 2f
@@ -823,7 +854,7 @@ private fun DrawScope.drawSquareLabels(
             val h = layout.size.height + padY * 2f
             val topLeft = geometry.squareTopLeft(target)
             val left = (topLeft.x + (cell - w) / 2f).coerceIn(0f, (maxLeft - w).coerceAtLeast(0f))
-            val top = (topLeft.y - h - cell * 0.04f).coerceIn(0f, (maxLeft - h).coerceAtLeast(0f))
+            val top = (topLeft.y - h - cell * 0.04f).coerceIn(0f, (maxTop - h).coerceAtLeast(0f))
             drawBadge(layout, left, top)
         }
     }

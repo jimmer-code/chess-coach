@@ -47,7 +47,8 @@ PX_W, PX_H = 512, 800          # 单张棋子图的渲染分辨率（导出时�
                                # PX_H 比 T-4 的 680 高，只为在底座下面多留出
                                # 投影/接触阴影的空间，取景（仰角、焦距、框宽）没变
 FRAME_W = 1.55                 # 出图框宽度（格）——和 T-4 原型一致
-CAM_ELEV = 35.0                # 仰角（度）——回到 T-4 原型；60.5° 那版用户不要
+CAM_ELEV = 45.0                # 仰角（度）。0.4.0 起整盘统一 45° 正交：棋盘图按 sin45 竖向压扁，
+                               # 棋子也用同一台正交相机，投影完全一致（35° 透视那版见 git 历史）
 CAM_DIST = 14.0                # 相机到瞄准点的距离（格）——长焦小透视
 BASE_Y_FRAC = 0.755            # 底座中心落在图片高度的 75.5% 处。
                                # 这个数是从 T-4 原型反推的：T-4 是 PX_H=680、
@@ -814,10 +815,9 @@ def setup_piece_camera(sc):
     loc = target + Vector((0.0, -CAM_DIST * math.cos(elev),
                            CAM_DIST * math.sin(elev)))
     data = bpy.data.cameras.new("pcam")
-    data.type = "PERSP"
+    data.type = "ORTHO"
     data.sensor_fit = "HORIZONTAL"
-    data.sensor_width = 36.0
-    data.lens = 36.0 * CAM_DIST / FRAME_W
+    data.ortho_scale = FRAME_W
     data.clip_start = 0.05
     data.clip_end = 200.0
     cam = bpy.data.objects.new("pcam", data)
@@ -883,7 +883,7 @@ def render_pieces(style, out_dir, only=None, preview=False):
         "camera": {
             "elevationDeg": CAM_ELEV,
             "distanceSquares": CAM_DIST,
-            "focalMm": round(36.0 * CAM_DIST / FRAME_W, 2),
+            "projection": "ortho",
             "frameWidthSquares": FRAME_W,
         },
         "notes": ("drawWidthSquares 是整张图相对格子宽度的建议绘制宽度；"
