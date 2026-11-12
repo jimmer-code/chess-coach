@@ -40,7 +40,10 @@ class Game(start: Position = Position.START) {
         updateAuto()
     }
 
+    /** 悔一步。认输 / 议和这类人工终局也一并撤销（悔棋就是"回到刚才"）。 */
     fun undo(): Move? {
+        manualResult = GameResult.ONGOING
+        manualReason = EndReason.NONE
         if (_moves.isEmpty()) return null
         val m = _moves.removeAt(_moves.lastIndex)
         _positions.removeAt(_positions.lastIndex)
