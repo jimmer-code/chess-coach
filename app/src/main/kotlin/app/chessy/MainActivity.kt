@@ -3,21 +3,22 @@ package app.chessy
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.activity.enableEdgeToEdge
+import app.chessy.ui.ChessyUi
+import app.chessy.ui.settings.SettingsRepository
 
-/** Skeleton entry point; the real UI arrives in M1. */
+/**
+ * 单 Activity 入口。折叠 / 展开（configChanges）不重建 Activity，对局和内部状态都保留。
+ * 状态栏图标颜色由 ChessyUi 按主题设置；内容自己处理系统栏 insets。
+ */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val controller = AppGraph.gameController(applicationContext)
+        val settings = SettingsRepository(applicationContext)
         setContent {
-            MaterialTheme {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Chessy") }
-            }
+            ChessyUi(controller = controller, settings = settings)
         }
     }
 }
