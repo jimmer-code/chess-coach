@@ -5,6 +5,7 @@ import app.chessy.InMemoryGameStore
 import app.chessy.core.Color
 import app.chessy.core.Game
 import app.chessy.core.Move
+import app.chessy.core.Position
 import app.chessy.data.StoredGame
 import app.chessy.engine.OpponentBrain
 import app.chessy.engine.Personality
@@ -372,50 +373,39 @@ class RealCoachControllerTest {
         advanceUntilIdle()
     }
 
-    // ---------- 三级提示 ----------
+    // ---------- 提示（点一次给答案）----------
 
     @Test
-    fun `hint ladder - question, focus marks, arrow, auto dismiss`() = runTest {
+    fun `hint - one tap gives arrow and reason, auto dismiss`() = runTest {
         val engine = FakeCoachEngine()
         val game = newGame(FakeEngineHost(preferred = listOf("e7e5")))
         val coach = newCoach(game, engine)
+        // 1.e4 e5 之后白方的局面：最佳 Nf3
+        val target = Position.START.play(Move.parseUci("e2e4")).play(Move.parseUci("e7e5")).fen()
+        engine.resultFor = { f ->
+            if (f == target) SfResult(
+                "g1f3",
+                listOf(SfLine(listOf("g1f3", "b8c6", "f1b5"), 40, null, 22)), 1_000_000, 800,
+            ) else sfResult("a2a3", 0)
+        }
         game.newGame(config())
         game.play("e2e4"); advanceUntilIdle()
         assertEquals(Phase.HUMAN_TO_MOVE, game.state.value!!.phase)
-
-        val fen = game.state.value!!.fen
-        engine.resultFor = { f ->
-            if (f == fen) SfResult(
-                "g1f3",
-                listOf(
-                    SfLine(listOf("g1f3", "b8c6", "f1b5"), 40, null, 22),
-                    SfLine(listOf("f1c4", "g8f6"), 30, null, 22),
-                    SfLine(listOf("d2d3"), 20, null, 22),
-                ), 1_500_000, 1200,
-            ) else sfResult("a2a3", 0)
-        }
+        assertEquals(target, game.state.value!!.fen)
 
         coach.requestHint()
-        assertEquals(1, coach.state.value.hint?.level)
-        assertTrue(coach.state.value.hint!!.text.isNotBlank())
+        val st = coach.state.value
+        val hint = st.hint!!
+        assertFalse(hint.pending)
+        assertTrue("Nf3" in hint.text, "原因要提到 Nf3，实际 ${hint.text}")
+        assertTrue(st.overlay.arrows.any { it.kind == MarkKind.HINT && it.from == "g1" && it.to == "f3" },
+            "该有 g1→f3 的 HINT 箭头，实际 ${st.overlay.arrows}")
+        assertTrue(st.overlay.marks.none { it.kind == MarkKind.HINT })
+        // 提示不另跑 MultiPV，直接用后台分析
+        assertEquals(0, engine.calls.count { it.multiPv > 1 })
 
-        coach.requestHint()
-        val l2 = coach.state.value
-        assertEquals(2, l2.hint?.level)
-        assertTrue(l2.overlay.marks.any { it.kind == MarkKind.HINT },
-            "第 2 级该有 HINT 格子标记，实际 ${l2.overlay.marks}")
-
-        coach.requestHint()
-        val l3 = coach.state.value
-        assertEquals(3, l3.hint?.level)
-        assertTrue(l3.overlay.arrows.any { it.kind == MarkKind.HINT && it.from == "g1" && it.to == "f3" },
-            "第 3 级该有 g1→f3 的 HINT 箭头，实际 ${l3.overlay.arrows}")
-
-        // MultiPV 3 只跑了一次
-        assertEquals(1, engine.calls.count { it.multiPv == 3 })
-
-        coach.requestHint()   // 第 4 次无效
-        assertEquals(3, coach.state.value.hint?.level)
+        coach.requestHint()   // 再点无变化
+        assertEquals(hint, coach.state.value.hint)
 
         game.play("g1f3"); advanceUntilIdle()
         assertNull(coach.state.value.hint, "人方走子后提示应收起")
@@ -577,8 +567,7 @@ class RealCoachControllerTest {
         assertNull(coach.state.value.eval)
         coach.requestHint()
         val hint = coach.state.value.hint!!
-        assertEquals(1, hint.level)
-        assertFalse(hint.canGoDeeper)
+        assertFalse(hint.pending)
         assertTrue(hint.text.isNotBlank())
     }
 

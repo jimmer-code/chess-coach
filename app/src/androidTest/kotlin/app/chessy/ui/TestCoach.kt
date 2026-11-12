@@ -56,14 +56,9 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
         private set
 
     override fun requestHint() {
-        val current = _state.value.hint
-        val level = current?.level ?: 0
-        if (level >= 3) return
+        if (_state.value.hint != null) return
         hintRequests++
-        val next = level + 1
-        _state.update {
-            it.copy(hint = HintView(next, HINT_TEXTS[next - 1], canGoDeeper = next < 3))
-        }
+        _state.update { it.copy(hint = HintView(HINT_TEXT, pending = false)) }
     }
 
     override fun dismissHint() {
@@ -108,11 +103,7 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
     }
 
     companion object {
-        private val HINT_TEXTS = listOf(
-            "注意看看：对方有没有哪个子没保护好？",
-            "看看这几个子，哪一个能走出好棋？",
-            "可以走 Nf3：先把能吃的子吃掉。",
-        )
+        const val HINT_TEXT = "可以走 Nf3：先把能吃的子吃掉。"
     }
 }
 
@@ -214,17 +205,9 @@ fun coachSampleGame(
         ply = game.moves.lastIndex,
     ),
     overlay = threatOverlay(game.fen, game.lastMove, game.humanColor).let { base ->
-        val extra = when (hint?.level) {
-            2 -> BoardOverlay(
-                marks = listOf(
-                    SquareMark("d1", MarkKind.HINT),
-                    SquareMark("c1", MarkKind.HINT),
-                    SquareMark("f1", MarkKind.HINT),
-                ),
-            )
-            3 -> BoardOverlay(arrows = listOf(BoardArrow("d1", "e2", MarkKind.HINT)))
-            else -> BoardOverlay.NONE
-        }
+        val extra = if (hint != null && !hint.pending) {
+            BoardOverlay(arrows = listOf(BoardArrow("d1", "e2", MarkKind.HINT)))
+        } else BoardOverlay.NONE
         BoardOverlay(
             arrows = base.arrows + extra.arrows,
             marks = base.marks + extra.marks,

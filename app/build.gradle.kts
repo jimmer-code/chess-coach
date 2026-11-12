@@ -21,12 +21,14 @@ android {
         applicationId = "app.chessy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "CMD_GATEWAY_KEY", "\"${lp("cmd.key")}\"")
         buildConfigField("String", "OPENCODE_GATEWAY_KEY", "\"${lp("opencode.key")}\"")
+        // 在线更新地址里的随机目录（tools/publish_update.sh 发布到同一个目录）；空 = 不检查更新
+        buildConfigField("String", "UPDATE_PATH", "\"${lp("update.secret")}\"")
     }
     signingConfigs {
         create("release") {

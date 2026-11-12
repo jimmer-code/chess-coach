@@ -41,7 +41,7 @@ class FakeCoachController(
     override val state: StateFlow<CoachUiState> = _state
 
     private var prefs = CoachPrefs()
-    private var hintLevel = 0
+    private var hintOn = false
     private var why: WhyView? = null
     private var whyJob: Job? = null
     private var ruleCard: RuleCard? = null
@@ -55,12 +55,12 @@ class FakeCoachController(
     override fun requestHint() {
         val g = game.state.value ?: return
         if (g.phase != Phase.HUMAN_TO_MOVE || g.config.assist == AssistLevel.OFF) return
-        if (hintLevel < 3) hintLevel++
+        hintOn = true
         rebuild(g)
     }
 
     override fun dismissHint() {
-        hintLevel = 0
+        hintOn = false
         game.state.value?.let(::rebuild)
     }
 
@@ -103,10 +103,10 @@ class FakeCoachController(
         if (g.moves.size != lastSeenPlies) {
             // 局面变了：提示收起；检查规则卡
             if (lastSeenPlies >= 0 && g.moves.size > lastSeenPlies) {
-                hintLevel = 0
+                hintOn = false
                 ruleCardFor(g)?.let { if (seenRules.add(it.kind)) ruleCard = it }
             }
-            if (g.moves.size < lastSeenPlies) hintLevel = 0
+            if (g.moves.size < lastSeenPlies) hintOn = false
             lastSeenPlies = g.moves.size
         }
         val assist = g.config.assist
@@ -158,21 +158,11 @@ class FakeCoachController(
         hanging(position, human.opposite).forEach { marks += SquareMark(it.name, MarkKind.CHANCE) }
 
         var hint: HintView? = null
-        if (hintLevel > 0 && g.phase == Phase.HUMAN_TO_MOVE) {
+        if (hintOn && g.phase == Phase.HUMAN_TO_MOVE) {
             val legal = position.legalMoves()
             val best = legal.firstOrNull { position.isCapture(it) } ?: legal.firstOrNull()
-            hint = when (hintLevel) {
-                1 -> HintView(1, "注意看看：对方有没有哪个子没保护好？", canGoDeeper = true)
-                2 -> {
-                    val focus = (listOfNotNull(best?.from) + position.pieces(human).keys.filter { it != best?.from }.take(2))
-                    focus.forEach { marks += SquareMark(it.name, MarkKind.HINT) }
-                    HintView(2, "看看这几个子，哪一个能走出好棋？", canGoDeeper = true)
-                }
-                else -> {
-                    if (best != null) arrows += BoardArrow(best.from.name, best.to.name, MarkKind.HINT)
-                    HintView(3, "可以走 ${best?.let { position.san(it) } ?: "—"}：先把能吃的子吃掉。", canGoDeeper = false)
-                }
-            }
+            if (best != null) arrows += BoardArrow(best.from.name, best.to.name, MarkKind.HINT)
+            hint = HintView("可以走 ${best?.let { position.san(it) } ?: "—"}：先把能吃的子吃掉。", pending = false)
         }
 
         var overlay = BoardOverlay(arrows = arrows, marks = marks)

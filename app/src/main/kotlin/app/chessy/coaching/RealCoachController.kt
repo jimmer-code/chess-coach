@@ -75,9 +75,9 @@ import kotlinx.coroutines.withContext
  * 解析约 1MB JSON，启动时在后台预热（[bookLoaded] 之前开局条暂缺）。
  *
  * 省电（PLAN 9，硬要求）：
- * - 每个局面最多分析一次，结果按局面键 LRU 256；提示用的 MultiPV 3 单独一个键。
+ * - 每个局面最多分析一次，结果按局面键 LRU 256；提示直接用当前局面的结果，不另算。
  * - 新局面出现时，还在跑的"不再需要"的分析立即取消（当前局面 + 判语依赖之外的都算过时）。
- * - 温控 ≥ MODERATE 节点数减半，≥ SEVERE 不分析（eval = null、不出判语、提示只有通用第 1 级）。
+ * - 温控 ≥ MODERATE 节点数减半，≥ SEVERE 不分析（eval = null、不出判语；已算好的提示照给，没算好就说手机太烫）。
  * - App 进后台：取消所有分析和讲解（EngineHub 同时关掉 Stockfish），回前台只补算当前局面。
  * - 对局结束后不再分析新局面；OFF 档完全不调 Stockfish。
  */
@@ -88,7 +88,6 @@ class RealCoachController(
     private val rules: RuleCardStore,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val nodesPerPosition: Long = 1_000_000,
-    private val nodesForHint: Long = 1_500_000,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : CoachController {
 
@@ -117,8 +116,7 @@ class RealCoachController(
     private var foreground = true
 
     // ---- 界面状态（非来自 game.state 的部分）----
-    private var hintLevel = 0
-    private var hintRequestedFor: String? = null   // 已为这个局面键排过 MultiPV 3
+    private var hintOn = false
     private var hintPlanFor: String? = null
     private var hintPlan: HintPlan? = null
     private var whyView: WhyView? = null
@@ -163,21 +161,14 @@ class RealCoachController(
         if (g.config.assist == AssistLevel.OFF || g.phase != Phase.HUMAN_TO_MOVE ||
             g.result != GameResult.ONGOING
         ) return
-        if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
-            hintLevel = 1
-            publish(g)
-            return
-        }
-        if (hintLevel >= 3) return
-        hintLevel++
-        hintRequestedFor = keys.lastOrNull()
+        if (hintOn) return
+        hintOn = true
         pumpAnalyses()
         publish(g)
     }
 
     override fun dismissHint() {
-        hintLevel = 0
-        hintRequestedFor = null
+        hintOn = false
         publish(game.state.value)
     }
 
@@ -261,7 +252,7 @@ class RealCoachController(
         whyJob?.cancel(); whyJob = null
         gameId = -1L
         fens.clear(); keys.clear(); moveFacts.clear(); verdicts.clear()
-        hintLevel = 0; hintRequestedFor = null; hintPlanFor = null; hintPlan = null
+        hintOn = false; hintPlanFor = null; hintPlan = null
         whyView = null; ruleCardView = null
         lastOpening = null; branchesDone = null; branchesView = emptyList()
     }
@@ -294,7 +285,7 @@ class RealCoachController(
             dismissHintInternal()
             whyView?.let { if (it.ply >= n) { whyView = null; whyJob?.cancel() } }
         }
-        if (g.phase == Phase.GAME_OVER && hintLevel > 0) dismissHintInternal()
+        if (g.phase == Phase.GAME_OVER && hintOn) dismissHintInternal()
     }
 
     private fun onMoveAppended(g: GameUiState, i: Int, rec: MoveRecord) {
@@ -312,12 +303,11 @@ class RealCoachController(
                 ruleCardView = ruleCard(kind)
             }
         }
-        if (rec.byHuman && hintLevel > 0) dismissHintInternal()
+        if (rec.byHuman && hintOn) dismissHintInternal()
     }
 
     private fun dismissHintInternal() {
-        hintLevel = 0
-        hintRequestedFor = null
+        hintOn = false
         hintPlanFor = null
         hintPlan = null
     }
@@ -327,9 +317,9 @@ class RealCoachController(
     private class SfTask(val fen: String, val nodes: Long, val multiPv: Int)
 
     private fun analysisOf(positionKey: String): SfResult? =
-        cache["$positionKey#mpv1"] ?: cache["$positionKey#mpv3"]
+        cache["$positionKey#mpv1"]
 
-    /** 还需要算的局面（按优先级排）：提示的 MultiPV > 当前局面 > 判语补算。 */
+    /** 还需要算的局面（按优先级排）：当前局面（提示也用它）> 判语补算。 */
     private fun wantedAnalyses(g: GameUiState): Map<String, SfTask> {
         val out = LinkedHashMap<String, SfTask>()
         if (g.config.assist == AssistLevel.OFF) return out
@@ -338,9 +328,6 @@ class RealCoachController(
         val hot = thermal >= PowerManager.THERMAL_STATUS_MODERATE
         val nodes = if (hot) nodesPerPosition / 2 else nodesPerPosition
         val curKey = keys.lastOrNull() ?: return out
-        if (hintRequestedFor == curKey) {
-            out["$curKey#mpv3"] = SfTask(g.fen, if (hot) nodesForHint / 2 else nodesForHint, 3)
-        }
         out["$curKey#mpv1"] = SfTask(g.fen, nodes, 1)
         for (i in g.moves.indices) {
             if (!g.moves[i].byHuman || i in verdicts) continue
@@ -505,28 +492,15 @@ class RealCoachController(
 
     private fun hintPlan(g: GameUiState): HintPlan? {
         val curKey = keys.lastOrNull() ?: return null
-        // MultiPV 3 落盘后要重算（先按 mpv1 出的简版不算数）
-        val usedKey = when {
-            "$curKey#mpv3" in cache -> "$curKey#mpv3"
-            "$curKey#mpv1" in cache -> "$curKey#mpv1"
-            else -> return null
-        }
+        // 提示直接用当前局面的后台分析（通常人方开始想时已经算好），一次给出答案
+        val usedKey = "$curKey#mpv1"
         if (hintPlanFor == usedKey) return hintPlan
-        val a = cache.getValue(usedKey)
+        val a = cache[usedKey] ?: return null
         val best = a.bestMove.ifEmpty { a.lines.firstOrNull()?.moves?.firstOrNull() } ?: return null
-        val alts = a.lines.drop(1).mapNotNull { it.moves.firstOrNull() }
-        val p = runCatching { Hints.plan(g.fen, best, alts) }.getOrNull() ?: return null
+        val p = runCatching { Hints.plan(g.fen, best) }.getOrNull() ?: return null
         hintPlanFor = usedKey
         hintPlan = p
         return p
-    }
-
-    private fun focusNames(squares: List<String>, fen: String): String {
-        val pos = runCatching { Position.fromFen(fen) }.getOrNull()
-        return squares.joinToString("、") { sq ->
-            val piece = pos?.pieceAt(runCatching { Square.parse(sq) }.getOrNull() ?: return@joinToString sq)
-            if (piece != null) "$sq 的${pieceZh(piece.type)}" else sq
-        }
     }
 
     // ---------- 开局 ----------
@@ -728,32 +702,17 @@ class RealCoachController(
 
         // 提示
         var hint: HintView? = null
-        if (hintLevel > 0 && humanToMove) {
-            if (severe) {
-                hint = HintView(1, GENERIC_QUESTION, canGoDeeper = false)
-            } else {
-                val plan = hintPlan(g)
-                hint = when (hintLevel) {
-                    1 -> HintView(1, plan?.question ?: GENERIC_QUESTION, canGoDeeper = true)
-                    2 -> {
-                        if (plan == null) {
-                            HintView(2, STILL_THINKING, canGoDeeper = true)
-                        } else {
-                            plan.focusSquares.forEach { marks += SquareMark(it, MarkKind.HINT) }
-                            HintView(2, "看看这几个子：${focusNames(plan.focusSquares, g.fen)}", canGoDeeper = true)
-                        }
+        if (hintOn && humanToMove) {
+            val plan = hintPlan(g)
+            hint = when {
+                plan != null -> {
+                    runCatching { Move.parseUci(plan.bestUci) }.getOrNull()?.let {
+                        arrows += BoardArrow(it.from.name, it.to.name, MarkKind.HINT)
                     }
-                    else -> {
-                        if (plan == null) {
-                            HintView(3, STILL_THINKING, canGoDeeper = false)
-                        } else {
-                            runCatching { Move.parseUci(plan.bestUci) }.getOrNull()?.let {
-                                arrows += BoardArrow(it.from.name, it.to.name, MarkKind.HINT)
-                            }
-                            HintView(3, plan.reason, canGoDeeper = false)
-                        }
-                    }
+                    HintView(plan.reason, pending = false)
                 }
+                severe -> HintView(TOO_HOT, pending = false)
+                else -> HintView(STILL_THINKING, pending = true)
             }
         }
 
@@ -809,7 +768,7 @@ class RealCoachController(
 
     private companion object {
         /** 温控 SEVERE（或还没有任何分析结果）时第 1 级提示的通用提问。 */
-        const val GENERIC_QUESTION = "想想：对手刚才那步想干什么？你哪个子最需要照顾？"
+        const val TOO_HOT = "手机有点烫，教练先歇一会儿，这步自己想想。"
         const val STILL_THINKING = "教练还在想，稍等……"
         val BAD_VERDICTS = setOf(MoveVerdict.INACCURACY, MoveVerdict.MISTAKE, MoveVerdict.BLUNDER)
     }

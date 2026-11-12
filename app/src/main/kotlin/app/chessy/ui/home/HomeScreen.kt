@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.chessy.AppGraph
+import app.chessy.update.AppUpdater
 import app.chessy.core.Color
 import app.chessy.game.SavedGameSummary
 import app.chessy.ui.ContentMaxWidth
@@ -256,6 +259,16 @@ private fun SettingsEntry(modifier: Modifier = Modifier, onSettings: () -> Unit)
         Spacer(Modifier.width(10.dp))
         Text("设置", color = p.textSecondary, fontSize = 14.sp)
         Spacer(Modifier.weight(1f))
+        val update by AppGraph.updater(LocalContext.current).state.collectAsStateWithLifecycle()
+        (update as? AppUpdater.State.Available)?.let {
+            Text(
+                "有新版本 ${it.manifest.version}",
+                color = p.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(end = 6.dp).testTag("home_update_badge"),
+            )
+        }
         Text("›", color = p.textTertiary, fontSize = 18.sp)
     }
 }

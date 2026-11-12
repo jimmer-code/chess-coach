@@ -14,6 +14,7 @@
 - NDK 用 `28.0.13004108`（本机 28.2 目录不完整，别用）。只打 arm64-v8a。
 - 模型和引擎网络文件（`*.onnx`、`*.nnue`）不进 Git，由脚本下载并校验 SHA-256。
 - 新依赖先核对许可，登记到 `THIRD_PARTY_LICENSES.md`。
+- 发版：`./gradlew :app:assembleRelease`，然后 `tools/publish_update.sh app/build/outputs/apk/release/app-release.apk "更新说明"`（自动出增量包，见 PLAN.md 第 10 节）。版本号只改 `app/build.gradle.kts`。图标由 `art/icon/make_icon.py` 生成。
 
 ## 开发流程
 

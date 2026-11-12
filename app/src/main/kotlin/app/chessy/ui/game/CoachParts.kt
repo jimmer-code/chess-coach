@@ -29,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -476,13 +478,13 @@ fun CoachBubbleView(
     }
 }
 
-/** 三级提示卡：三个小点表示到第几级，可继续时要再点一次。 */
+/** 提示卡：点一次提示就直接给出最好的一步（棋盘上同时画箭头）和原因。 */
 @Composable
 fun HintCard(
     hint: HintView,
-    onMore: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    maxLines: Int = 2,
 ) {
     val p = chessyPalette()
     Surface(
@@ -494,66 +496,34 @@ fun HintCard(
             .border(1.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
     ) {
         Row(
-            Modifier.fillMaxSize().padding(start = 11.dp, end = 3.dp),
+            Modifier.fillMaxSize().padding(start = 10.dp, end = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LevelDots(hint.level)
-            Spacer(Modifier.width(9.dp))
+            if (hint.pending) {
+                CircularProgressIndicator(Modifier.size(14.dp).testTag("hint_pending"), color = p.accent, strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Lightbulb, null, Modifier.size(16.dp), tint = p.accent)
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 hint.text,
-                modifier = Modifier.weight(1f).padding(vertical = 6.dp).testTag("hint_text"),
+                modifier = Modifier.weight(1f).padding(vertical = 2.dp).testTag("hint_text"),
                 color = p.textPrimary,
                 fontSize = 12.sp,
-                lineHeight = 15.sp,
-                maxLines = 2,
+                lineHeight = 14.sp,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
-                Box(
-                    Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onClose)
-                        .testTag("hint_close"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.Close, "收起提示", Modifier.size(15.dp), tint = p.textTertiary)
-                }
-                if (hint.canGoDeeper) {
-                    Text(
-                        "再给点提示",
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onMore)
-                            .testTag("hint_more")
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        color = p.accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LevelDots(level: Int) {
-    val p = chessyPalette()
-    Row(
-        Modifier.testTag("hint_level_$level"),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(3) { index ->
-            val reached = index < level
             Box(
                 Modifier
-                    .size(if (reached) 7.dp else 5.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
-                    .background(if (reached) p.accent else p.hairline),
-            )
+                    .clickable(onClick = onClose)
+                    .testTag("hint_close"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Close, "收起提示", Modifier.size(15.dp), tint = p.textTertiary)
+            }
         }
     }
 }

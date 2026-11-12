@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface CoachController {
     val state: StateFlow<CoachUiState>
 
-    /** 提示往下走一级（1 → 2 → 3）。第 3 级以后再调无效果。轮到对手、对局结束、OFF 档时无效果。 */
+    /** 提示：一次直接给出当前最好的一步（棋盘上画 HINT 箭头 + 一句原因）。轮到对手、对局结束、OFF 档时无效果。 */
     fun requestHint()
 
     /** 收起提示（人方走子后控制器也会自动收起）。 */
@@ -55,7 +55,7 @@ data class CoachUiState(
     val bubble: CoachBubble? = null,
     /** 棋盘教学标记，直接传给 ChessBoard(overlay = ...)。 */
     val overlay: BoardOverlay = BoardOverlay.NONE,
-    /** ③ 当前提示；没在提示时为 null。 */
+    /** ③ 当前提示（点一次就给答案）；没在提示时为 null。 */
     val hint: HintView? = null,
     /** "为什么？"的讲解；没在看时为 null。 */
     val why: WhyView? = null,
@@ -118,11 +118,10 @@ data class CoachBubble(
 )
 
 data class HintView(
-    /** 1、2、3。 */
-    val level: Int,
+    /** 最好的一步和原因（一定提到这步的 SAN）；还没算好时是"教练还在想"。 */
     val text: String,
-    /** level < 3。 */
-    val canGoDeeper: Boolean,
+    /** 还在算，算好后同一个提示会更新成答案。 */
+    val pending: Boolean,
 )
 
 enum class WhySource { ONLINE, OFFLINE }

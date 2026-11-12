@@ -30,6 +30,7 @@ class ChessyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
+        AppGraph.updater(this).check(quiet = true)
         // 启动时先把两套皮肤的棋盘几何（棋子头顶高度）量好，打开对局页时棋盘第一帧就是最终尺寸，不会跳。
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             BoardSkin.entries.forEach { skin ->

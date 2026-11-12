@@ -62,7 +62,7 @@ class CoachUiTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     @Test(timeout = 120_000)
-    fun hintButton_goesOneLevelAtATime_andStopsAtThree() {
+    fun hintButton_oneTapShowsTheAnswer() {
         val coach = TestCoachController(
             CoachUiState(enabled = true, eval = EvalView(0.5f, "势均力敌", null)),
         )
@@ -70,17 +70,12 @@ class CoachUiTest {
 
         compose.onNodeWithTag("btn_hint").assertIsDisplayed().performClick()
         compose.onNodeWithTag("hint_card").assertIsDisplayed()
-        compose.onNodeWithTag("hint_level_1").assertExists()
-        compose.onNodeWithTag("hint_text").assertTextEquals("注意看看：对方有没有哪个子没保护好？")
-
-        compose.onNodeWithTag("hint_more").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("hint_level_2").assertExists()
-
-        compose.onNodeWithTag("hint_more").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("hint_level_3").assertExists()
+        compose.onNodeWithTag("hint_text").assertTextEquals(TestCoachController.HINT_TEXT)
         compose.onNodeWithTag("hint_more").assertDoesNotExist()
+        assertEquals(1, coach.hintRequests, "点一次提示就该给出答案")
 
-        assertEquals(3, coach.hintRequests, "点上/提示按钮应该一级一级走三次")
+        compose.onNodeWithTag("hint_close").performClick()
+        compose.onNodeWithTag("hint_card").assertDoesNotExist()
     }
 
     @Test(timeout = 120_000)

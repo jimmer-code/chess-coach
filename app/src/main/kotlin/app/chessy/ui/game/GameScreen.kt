@@ -408,9 +408,9 @@ private fun CompactGame(
             if (coach.enabled && hint != null) {
                 HintCard(
                     hint = hint,
-                    onMore = onHint,
                     onClose = onHintClose,
                     modifier = Modifier.fillMaxSize(),
+                    maxLines = 3,
                 )
             } else {
                 CoachBubbleView(
@@ -562,9 +562,9 @@ private fun WideGame(
                         Spacer(Modifier.height(8.dp))
                         HintCard(
                             hint = coach.hint,
-                            onMore = onHint,
                             onClose = onHintClose,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            maxLines = 4,
                         )
                     }
                     Spacer(Modifier.height(8.dp))

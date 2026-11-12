@@ -31,7 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.chessy.AppGraph
 import app.chessy.BuildConfig
+import app.chessy.update.AppUpdater
+import app.chessy.ui.common.PillButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import app.chessy.ui.ContentMaxWidth
 import app.chessy.ui.common.ChessyIconButton
 import app.chessy.ui.common.HairlineDivider
@@ -129,6 +136,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(26.dp))
+            SectionLabel("更新")
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup { UpdateSection() }
+
+            Spacer(Modifier.height(26.dp))
             SectionLabel("关于")
             Spacer(Modifier.height(8.dp))
             SettingsGroup {
@@ -160,6 +172,68 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun UpdateSection() {
+    val p = chessyPalette()
+    val updater = AppGraph.updater(LocalContext.current)
+    val state by updater.state.collectAsStateWithLifecycle()
+    val busy = state is AppUpdater.State.Checking || state is AppUpdater.State.Downloading ||
+        state is AppUpdater.State.Installing
+    Column(Modifier.padding(16.dp).testTag("update_section"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("在线更新", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    updateStatusText(state, updater.configured),
+                    color = if (state is AppUpdater.State.Failed) p.danger else p.textTertiary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.testTag("update_status"),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            val available = state as? AppUpdater.State.Available
+            PillButton(
+                text = if (available != null) "更新" else "检查更新",
+                onClick = { if (available != null) updater.download() else updater.check() },
+                enabled = updater.configured && !busy,
+                primary = available != null,
+                height = 36.dp,
+                modifier = Modifier.testTag("update_button"),
+            )
+        }
+        when (val s = state) {
+            is AppUpdater.State.Downloading -> LinearProgressIndicator(
+                progress = { if (s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.fillMaxWidth(),
+                color = p.accent,
+                trackColor = p.sunken,
+            )
+            is AppUpdater.State.Available -> if (s.manifest.notes.isNotBlank()) {
+                Text(s.manifest.notes, color = p.textSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            else -> {}
+        }
+    }
+}
+
+private fun updateStatusText(state: AppUpdater.State, configured: Boolean): String = if (!configured) {
+    "这个安装包没有配置更新地址"
+} else when (state) {
+    AppUpdater.State.Idle -> "当前 ${BuildConfig.VERSION_NAME}"
+    AppUpdater.State.Checking -> "正在检查……"
+    AppUpdater.State.UpToDate -> "已是最新版本 ${BuildConfig.VERSION_NAME}"
+    is AppUpdater.State.Available ->
+        "有新版本 ${state.manifest.version}，" + (if (state.delta) "增量更新 " else "完整安装包 ") + mb(state.downloadBytes)
+    is AppUpdater.State.Downloading ->
+        (if (state.delta) "下载增量包 " else "下载安装包 ") + "${mb(state.done)} / ${mb(state.total)}"
+    AppUpdater.State.Installing -> "已交给系统安装，按提示确认即可"
+    is AppUpdater.State.Failed -> state.message
+}
+
+private fun mb(bytes: Long): String =
+    if (bytes < 10L * 1048576) "%.1f MB".format(maxOf(bytes, 104858L) / 1048576.0) else "%.0f MB".format(bytes / 1048576.0)
 
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {

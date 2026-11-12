@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.chessy.core.Color as ChessColor
@@ -179,6 +180,15 @@ class ScreenshotHarness {
         ScriptedController()
     }
 
+    @Test(timeout = 120_000)
+    fun settingsUpdate_light() = capture(
+        "settings_update_light", Routes.SETTINGS,
+        actions = { it.onNodeWithTag("update_section").performScrollTo() },
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController()
+    }
+
 
     // ---------- M2 教练层 ----------
 
@@ -199,36 +209,36 @@ class ScreenshotHarness {
     }
 
     @Test(timeout = 120_000)
-    fun coachHint2_light() = capture(
-        "coach_hint2_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView(2, "看看这几个子，哪一个能挡住将军？", canGoDeeper = true)),
+    fun coachHintPending_light() = capture(
+        "coach_hint_pending_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("教练还在想，稍等……", pending = true)),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
     }
 
     @Test(timeout = 120_000)
-    fun coachHint2_dark() = capture(
-        "coach_hint2_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView(2, "看看这几个子，哪一个能挡住将军？", canGoDeeper = true)),
+    fun coachHintPending_dark() = capture(
+        "coach_hint_pending_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("教练还在想，稍等……", pending = true)),
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         ScriptedController(initialState = italianGame())
     }
 
     @Test(timeout = 120_000)
-    fun coachHint3_light() = capture(
-        "coach_hint3_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView(3, "可以走 Qe2：用后挡住将军，顺便和它换后。", canGoDeeper = false)),
+    fun coachHint_light() = capture(
+        "coach_hint_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。", pending = false)),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
     }
 
     @Test(timeout = 120_000)
-    fun coachHint3_dark() = capture(
-        "coach_hint3_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView(3, "可以走 Qe2：用后挡住将军，顺便和它换后。", canGoDeeper = false)),
+    fun coachHint_dark() = capture(
+        "coach_hint_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。", pending = false)),
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         ScriptedController(initialState = italianGame())

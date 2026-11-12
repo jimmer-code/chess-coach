@@ -11,6 +11,7 @@ import app.chessy.game.GameController
 import app.chessy.game.RealGameController
 import app.chessy.llm.LlmClient
 import app.chessy.llm.LlmEndpoint
+import app.chessy.update.AppUpdater
 import java.io.File
 
 /**
@@ -22,6 +23,15 @@ object AppGraph {
     @Volatile private var hub: EngineHub? = null
     @Volatile private var controller: GameController? = null
     @Volatile private var coach: CoachController? = null
+    @Volatile private var appUpdater: AppUpdater? = null
+
+    /** 在线更新（单例，启动时静默检查一次）。 */
+    fun updater(context: Context): AppUpdater {
+        appUpdater?.let { return it }
+        return synchronized(this) {
+            appUpdater ?: AppUpdater(context.applicationContext).also { appUpdater = it }
+        }
+    }
 
     /** 全局唯一的 EngineHub：对局和教练共用（一台 Maia、一个 Stockfish 进程）。 */
     private fun engine(context: Context): EngineHub {
