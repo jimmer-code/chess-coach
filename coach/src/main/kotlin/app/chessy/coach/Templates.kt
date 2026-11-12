@@ -236,11 +236,13 @@ private fun matePieces(fact: Fact, pos: Position): String {
 /** 把一条事实翻成一句中文（viewer 视角决定"你 / 它"）。 */
 internal fun factSentence(fact: Fact, pos: Position, viewer: Color): String {
     val me = fact.side == viewer
-    fun p(sq: String) = pos.pieceAt(Square.parse(sq))?.type?.let(::zhName) ?: "子"
+    fun p(sq: String) = sq.takeIf { it.length == 2 }?.let { pos.pieceAt(Square.parse(it))?.type?.let(::zhName) } ?: "子"
     return when (fact.kind) {
         FactKind.CHECK -> {
             val csq = fact.squares.getOrNull(1) ?: ""
-            if (me) {
+            if (csq.isEmpty()) {
+                if (me) "你在将军！" else "它在将军！"
+            } else if (me) {
                 if (pickVariant(fact, 2) == 0) "你的${p(csq)}在将军！"
                 else "你在将军：${p(csq)}盯着它的王。"
             } else {
