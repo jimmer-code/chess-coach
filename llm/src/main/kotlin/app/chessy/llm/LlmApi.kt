@@ -62,7 +62,9 @@ class LlmClient(
     private val timeoutMs: Long = 15_000,
     private val transport: HttpTransport = UrlConnectionTransport(),
 ) {
-    suspend fun explain(request: ExplainRequest): ExplainResult = TODO("T-11")
+    private val impl = Explainer(endpoints, cacheDir, timeoutMs, transport)
+
+    suspend fun explain(request: ExplainRequest): ExplainResult = impl.explain(request)
 }
 
 /** 可替换的 HTTP 层（测试用假实现）。返回 SSE 的逐行文本；非 200 抛 [HttpStatusException]。 */
@@ -75,16 +77,21 @@ class HttpStatusException(val code: Int, message: String) : Exception(message)
 
 /** 默认实现：HttpURLConnection。 */
 class UrlConnectionTransport : HttpTransport {
-    override suspend fun postStream(url: String, headers: Map<String, String>, body: String, readTimeoutMs: Long): Sequence<String> = TODO("T-11")
+    override suspend fun postStream(
+        url: String,
+        headers: Map<String, String>,
+        body: String,
+        readTimeoutMs: Long,
+    ): Sequence<String> = TransportIo.postStream(url, headers, body, readTimeoutMs)
 }
 
 /** 提示词。单独公开，方便测试和调整。 */
 object Prompts {
     /** 系统提示：面向国际象棋初学者的中文教练；≤ 3 句、≤ 120 个汉字；只能用输入里出现过的着法（原样写 SAN）；不写分数数字；不编造棋子位置。 */
-    fun system(): String = TODO("T-11")
+    fun system(): String = PromptText.system()
 
     /** 用户消息：把 [ExplainRequest] 的各项拼成结构化文本。 */
-    fun user(request: ExplainRequest): String = TODO("T-11")
+    fun user(request: ExplainRequest): String = PromptText.user(request)
 }
 
 /** 防幻觉校验。 */
@@ -94,15 +101,16 @@ object SanGuard {
      * 升变（"e8=Q"）、带 +/# 的兵步（"d5+"）。**单独的格子名（"e4"、"f7"）不算着法**，由 [squareTokens] 另外处理。
      * 只认 ASCII 记号，前后不能紧挨字母或数字（"Nf3" 算，"ANf3x" 不算）。
      */
-    fun sanTokens(text: String): List<String> = TODO("T-11")
+    fun sanTokens(text: String): List<String> = SanGrammar.sanTokens(text)
 
     /** 文本里单独出现的格子名（a1～h8，前后不紧挨字母数字），不含已经属于 [sanTokens] 的部分。 */
-    fun squareTokens(text: String): List<String> = TODO("T-11")
+    fun squareTokens(text: String): List<String> = SanGrammar.squareTokens(text)
 
     /**
      * 校验通过 = 所有着法记号（去掉 + # ! ? 后比较）都在 [allowedSan] 里（同样去掉这些符号后比较），
      * 并且所有单独的格子名都在 [allowedSquares] 里。
      * [LlmClient] 调用时 allowedSquares = FEN 里有子的格 ∪ allowedSan 里出现的格 ∪ factsJson 里出现的格。
      */
-    fun isClean(text: String, allowedSan: Set<String>, allowedSquares: Set<String>): Boolean = TODO("T-11")
+    fun isClean(text: String, allowedSan: Set<String>, allowedSquares: Set<String>): Boolean =
+        SanGrammar.isClean(text, allowedSan, allowedSquares)
 }
