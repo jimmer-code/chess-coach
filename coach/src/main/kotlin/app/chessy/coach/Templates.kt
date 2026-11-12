@@ -89,7 +89,14 @@ internal fun reasonText(fa: FullAnalysis): String {
         BestKind.CAPTURE -> "$san：吃掉它的${zhName(fa.moveFacts.captured!!)}。"
         BestKind.PROMOTE -> "$san：兵升变，子力大赚。"
         BestKind.CENTER -> "$san：抢占中心。"
-        BestKind.OTHER -> "$san：改善棋子的位置。"
+        BestKind.OTHER -> {
+            val target = fa.moveFacts.newThreats.firstOrNull { it.kind == FactKind.HANGING }?.squares?.firstOrNull()
+            when {
+                target != null -> "$san：去攻击它 $target 的${nameAt(fa.after, target)}。"
+                fa.moveFacts.piece == PieceType.PAWN -> "$san：推兵，多占一点空间。"
+                else -> "$san：调整${zhName(fa.moveFacts.piece)}的位置。"
+            }
+        }
     }
 }
 
@@ -203,7 +210,11 @@ internal fun ownMoveText(fenBefore: String, uci: String, verdict: Verdict?, best
             }
             fa.factsAfter.any { it.kind == FactKind.MATE_THREAT && it.side == fa.moveFacts.mover.opposite } ->
                 "这步让它有了一步杀。"
-            else -> "这步把优势让出去了。"
+            else -> when (verdict) {
+                Verdict.BLUNDER -> "这步是大错，局面一下子变差了很多。"
+                Verdict.MISTAKE -> "这步走得不好，局面明显变差了。"
+                else -> "这步有点松，局面变差了一些。"
+            }
         }
         out += problem
         // 再说更好的着法
@@ -237,6 +248,7 @@ private fun matePieces(fact: Fact, pos: Position): String {
 internal fun factSentence(fact: Fact, pos: Position, viewer: Color): String {
     val me = fact.side == viewer
     fun p(sq: String) = sq.takeIf { it.length == 2 }?.let { pos.pieceAt(Square.parse(it))?.type?.let(::zhName) } ?: "子"
+    fun isKing(sq: String) = sq.length == 2 && pos.pieceAt(Square.parse(sq))?.type == PieceType.KING
     return when (fact.kind) {
         FactKind.CHECK -> {
             val csq = fact.squares.getOrNull(1) ?: ""
@@ -286,10 +298,12 @@ internal fun factSentence(fact: Fact, pos: Position, viewer: Color): String {
             val pin = p(fact.squares[0]); val a = fact.squares.getOrNull(1) ?: ""
             val bsq = fact.squares.getOrNull(2) ?: ""
             if (me) {
-                if (pickVariant(fact, 2) == 0) "你的${pin}牵制住它 $a 的${p(a)}：${p(a)}一走，后面的${p(bsq)}就丢了。"
+                if (pickVariant(fact, 2) == 0) "你的${pin}牵制住它 $a 的${p(a)}：" +
+                    (if (isKing(bsq)) "后面是王，这个${p(a)}不能走。" else "${p(a)}一走，后面的${p(bsq)}就丢了。")
                 else "它 $a 的${p(a)}被你的${pin}钉住了。"
             } else {
-                if (pickVariant(fact, 2) == 0) "它的${pin}牵制住你 $a 的${p(a)}：${p(a)}一走，后面的${p(bsq)}就丢了。"
+                if (pickVariant(fact, 2) == 0) "它的${pin}牵制住你 $a 的${p(a)}：" +
+                    (if (isKing(bsq)) "后面是王，这个${p(a)}不能走。" else "${p(a)}一走，后面的${p(bsq)}就丢了。")
                 else "小心：你 $a 的${p(a)}被它的${pin}牵制住了，后面是${p(bsq)}。"
             }
         }
