@@ -13,8 +13,27 @@ import kotlinx.coroutines.flow.StateFlow
  * 局面用 FEN，着法用 UCI，格子用 "e4" 这样的名字（与 _common.md 一致）。
  */
 
-/** 电脑性格（PLAN 3.2）。 */
+/** 电脑性格（PLAN 3.2）。名字和介绍界面、实现共用，见下面三个扩展属性。 */
 enum class Personality { BALANCED, AGGRESSIVE, SOLID }
+
+/** 对手名字：均衡"小衡"、进攻"阿进"、稳健"阿稳"。 */
+val Personality.personaName: String
+    get() = when (this) { Personality.BALANCED -> "小衡"; Personality.AGGRESSIVE -> "阿进"; Personality.SOLID -> "阿稳" }
+
+/** 短标签，用在副标题里，例如 "1000 分 · 爱进攻"。 */
+val Personality.tagline: String
+    get() = when (this) { Personality.BALANCED -> "攻守均衡"; Personality.AGGRESSIVE -> "爱进攻"; Personality.SOLID -> "很稳健" }
+
+/** 一句话介绍，新对局页选性格时显示。 */
+val Personality.blurb: String
+    get() = when (this) {
+        Personality.BALANCED -> "像普通棋友一样下，不偏攻也不偏守。"
+        Personality.AGGRESSIVE -> "喜欢 1.e4、弃兵和直接攻王，常给你出难题。"
+        Personality.SOLID -> "喜欢 1.d4、伦敦体系和卡罗-康，先求稳再找机会。"
+    }
+
+/** 玩家等级分估计（自适应难度用）。初始 800 分、0 局。 */
+data class PlayerRating(val rating: Int = 800, val games: Int = 0)
 
 /** 执子方选择。 */
 enum class SideChoice { WHITE, BLACK, RANDOM }
@@ -107,6 +126,9 @@ interface GameController {
     val state: StateFlow<GameUiState?>
     val events: SharedFlow<GameEvent>
 
+    /** 玩家当前的等级分估计（新对局页显示"自适应：对手约 xxx 分"用）。 */
+    suspend fun playerRating(): PlayerRating
+
     /** 有未结束的存档时返回它的摘要（给首页"继续对局"按钮用），否则 null。 */
     suspend fun savedGameSummary(): SavedGameSummary?
 
@@ -127,7 +149,10 @@ interface GameController {
     /** 当前对局的 PGN（含 Event/Date/White/Black/Result 头）。 */
     fun exportPgn(): String
 
-    /** App 进入后台 / 回到前台时由界面调用，用于暂停电脑思考、释放引擎（PLAN 9）。 */
+    /**
+     * App 进入后台 / 回到前台，用于暂停电脑思考、释放引擎（PLAN 9）。
+     * 由 ChessyApp 通过 ProcessLifecycleOwner 统一调用，界面不要再调。
+     */
     fun onAppBackground()
     fun onAppForeground()
 }
