@@ -129,14 +129,6 @@ fun PlayerAvatar(
     }
 }
 
-private fun glyph(type: PieceType, white: Boolean): String = when (type) {
-    PieceType.PAWN -> if (white) "♙" else "♟"
-    PieceType.KNIGHT -> if (white) "♘" else "♞"
-    PieceType.BISHOP -> if (white) "♗" else "♝"
-    PieceType.ROOK -> if (white) "♖" else "♜"
-    PieceType.QUEEN -> if (white) "♕" else "♛"
-    PieceType.KING -> if (white) "♔" else "♚"
-}
 
 /**
  * 吃掉的子：用 Unicode 棋子字形排成一行（写实图是棋盘组件的事，这里只是托盘）。
@@ -154,14 +146,11 @@ fun CapturedPieces(
     val p = chessyPalette()
     val shown = pieces.take(maxShown)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        shown.forEach {
-            Text(
-                glyph(it, white),
-                color = p.textSecondary,
-                fontSize = fontSize,
-                fontFamily = FontFamily.Default,
-                maxLines = 1,
-            )
+        // 真实棋子小图（PieceIcon，素材没好时它自己降级成字形）
+        val skin = app.chessy.ui.LocalBoardSkin.current
+        val iconSize = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize.toPx() * 1.55f).toDp() }
+        shown.forEach { type ->
+            app.chessy.ui.board.PieceIcon(fenLetter(type, white), skin, Modifier.size(iconSize))
         }
         if (pieces.size > maxShown) {
             Text(
@@ -287,4 +276,13 @@ fun <T> SegmentedChoice(
             }
         }
     }
+}
+
+/** PieceType + 颜色 → FEN 字母（白大写、黑小写）。 */
+private fun fenLetter(t: PieceType, white: Boolean): Char {
+    val c = when (t) {
+        PieceType.PAWN -> 'p'; PieceType.KNIGHT -> 'n'; PieceType.BISHOP -> 'b'
+        PieceType.ROOK -> 'r'; PieceType.QUEEN -> 'q'; PieceType.KING -> 'k'
+    }
+    return if (white) c.uppercaseChar() else c
 }
