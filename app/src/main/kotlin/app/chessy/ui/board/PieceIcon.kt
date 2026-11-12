@@ -22,10 +22,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * 按皮肤画一个棋子（不画阴影），等比缩放进给定尺寸，素材还没加载好时画 Unicode 字形。
+ * 按皮肤画一个棋子（不画阴影）：按 alpha 包围盒裁掉素材四周的透明边，再等比缩进
+ * 给定尺寸并居中；素材还没加载好时画 Unicode 字形。
  *
- * 给吃子托盘、升变选择器、着法列表用。透明边距保留（素材四周本来就有），
- * 需要更满的构图就由调用方给大一点的尺寸。
+ * 给吃子托盘、升变选择器、着法列表用。
  *
  * ```
  * PieceIcon('N', BoardSkin.WOOD, Modifier.size(28.dp))   // 白马

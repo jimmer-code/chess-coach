@@ -407,6 +407,9 @@ private fun PromotionOverlay(
     val y = geometry.boardTop + startRow * cell
     val cellDp = with(density) { cell.toDp() }
     val shape = RoundedCornerShape(6.dp)
+    // 裁切后的棋子占每格约 80% 高（上下各留 10%），横向留 6% 余量。
+    val iconPadH = cellDp * 0.06f
+    val iconPadV = cellDp * 0.10f
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -435,7 +438,11 @@ private fun PromotionOverlay(
                         .clickable { onPick(letter) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    PieceIcon(piece, skin, Modifier.fillMaxSize().padding(1.dp))
+                    PieceIcon(
+                        piece,
+                        skin,
+                        Modifier.fillMaxSize().padding(horizontal = iconPadH, vertical = iconPadV),
+                    )
                 }
             }
         }

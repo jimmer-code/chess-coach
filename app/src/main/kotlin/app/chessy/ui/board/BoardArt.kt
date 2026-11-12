@@ -3,6 +3,7 @@ package app.chessy.ui.board
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -303,7 +304,48 @@ internal object PieceIconCache {
     }
 }
 
-/** 解码一张棋子图并按给定框等比缩小（不拉伸）。 */
+/**
+ * 单张棋子的 alpha 包围盒（阈值 20），每种（皮肤, 棋子）只算一次。
+ * 托盘 / 升变选择器的图按这个盒裁掉透明边，避免素材四周的大片透明让棋子显得小。
+ */
+internal object PieceAlphaBoundsCache {
+    private const val THRESHOLD = 20
+    private val entries = HashMap<String, Rect>()
+    private val lock = Any()
+
+    private fun key(skin: BoardSkin, piece: Char) = "${skin.assetDir}:$piece"
+
+    fun peek(skin: BoardSkin, piece: Char): Rect? = synchronized(lock) { entries[key(skin, piece)] }
+
+    fun put(skin: BoardSkin, piece: Char, bounds: Rect) {
+        synchronized(lock) { entries[key(skin, piece)] = bounds }
+    }
+
+    /** 扫描 alpha 通道；全透明时退回整张图。 */
+    fun compute(bitmap: Bitmap): Rect {
+        val width = bitmap.width
+        val height = bitmap.height
+        val row = IntArray(width)
+        var left = width
+        var right = -1
+        var top = height
+        var bottom = -1
+        for (y in 0 until height) {
+            bitmap.getPixels(row, 0, width, 0, y, width, 1)
+            for (x in 0 until width) {
+                if ((row[x] ushr 24) > THRESHOLD) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+            }
+        }
+        return if (right < left) Rect(0, 0, width, height) else Rect(left, top, right + 1, bottom + 1)
+    }
+}
+
+/** 解码一张棋子图，裁掉 alpha 透明边后等比缩进给定框（不拉伸）；缓存按给定框尺寸。 */
 internal suspend fun loadPieceIcon(
     context: Context,
     skin: BoardSkin,
@@ -312,28 +354,41 @@ internal suspend fun loadPieceIcon(
     boxHeight: Int,
 ): ImageBitmap? = withContext(Dispatchers.IO) {
     if (piece !in "pnbrqkPNBRQK" || boxWidth <= 0 || boxHeight <= 0) return@withContext null
+    PieceIconCache.peek(skin, piece, boxWidth, boxHeight)?.let { return@withContext it }
     val spec = SkinSpecCache.get(context, skin)
     val pieceSpec = spec.pieces[if (piece.isUpperCase()) "w${piece.uppercaseChar()}" else "b${piece.uppercaseChar()}"]
         ?: return@withContext null
-    val aspect = spec.sprite.width.toFloat() / spec.sprite.height
-    val fitHeight: Int
-    val fitWidth: Int
-    if (boxWidth.toFloat() / boxHeight > aspect) {
-        fitHeight = boxHeight
-        fitWidth = (boxHeight * aspect).roundToInt()
-    } else {
-        fitWidth = boxWidth
-        fitHeight = (boxWidth / aspect).roundToInt()
-    }
-    val fitW = fitWidth.coerceAtLeast(1)
-    val fitH = fitHeight.coerceAtLeast(1)
-    PieceIconCache.peek(skin, piece, boxWidth, boxHeight)?.let { return@withContext it }
-    val bitmap = decodeScaled(
+
+    // 先解码整张图；包围盒算一次就缓存，之后换尺寸只需重新裁 + 缩。
+    val full = decodeScaled(
         context, "art/${skin.assetDir}/${pieceSpec.file}",
-        spec.sprite.width, spec.sprite.height, fitW, fitH,
-    ).asImageBitmap()
-    PieceIconCache.put(skin, piece, boxWidth, boxHeight, bitmap)
-    bitmap
+        spec.sprite.width, spec.sprite.height, spec.sprite.width, spec.sprite.height,
+    )
+    val bounds = PieceAlphaBoundsCache.peek(skin, piece)
+        ?: PieceAlphaBoundsCache.compute(full).also { PieceAlphaBoundsCache.put(skin, piece, it) }
+    val left = bounds.left.coerceIn(0, full.width - 1)
+    val top = bounds.top.coerceIn(0, full.height - 1)
+    val right = bounds.right.coerceIn(left + 1, full.width)
+    val bottom = bounds.bottom.coerceIn(top + 1, full.height)
+    val crop = if (left == 0 && top == 0 && right == full.width && bottom == full.height) {
+        full
+    } else {
+        Bitmap.createBitmap(full, left, top, right - left, bottom - top)
+    }
+    if (crop !== full) full.recycle()
+
+    val scale = minOf(boxWidth.toFloat() / crop.width, boxHeight.toFloat() / crop.height)
+    val fitW = (crop.width * scale).roundToInt().coerceIn(1, boxWidth)
+    val fitH = (crop.height * scale).roundToInt().coerceIn(1, boxHeight)
+    val scaled = if (fitW == crop.width && fitH == crop.height) {
+        crop
+    } else {
+        Bitmap.createScaledBitmap(crop, fitW, fitH, true)
+    }
+    if (scaled !== crop) crop.recycle()
+    val image = scaled.asImageBitmap()
+    PieceIconCache.put(skin, piece, boxWidth, boxHeight, image)
+    image
 }
 
 /** 占位用的 Unicode 字形。 */

@@ -47,7 +47,7 @@ class BoardScreenshotTest {
         ghosts = listOf(GhostPiece("g5", 'N')),
     )
     private val knightMoves = mapOf(
-        "f3" to listOf("f3e5", "f3d4", "f3g5", "f3h4", "f3g1"),
+        "f3" to listOf("f3e5", "f3d4", "f3d2", "f3g5", "f3h4", "f3g1"),
     )
 
     private data class Shot(
