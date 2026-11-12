@@ -1,0 +1,257 @@
+package app.chessy.ui
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.chessy.core.Color as ChessColor
+import app.chessy.core.EndReason
+import app.chessy.core.Game
+import app.chessy.core.GameResult
+import app.chessy.core.Move
+import app.chessy.core.PieceType
+import app.chessy.game.AssistLevel
+import app.chessy.game.GameController
+import app.chessy.game.GameEvent
+import app.chessy.game.GameUiState
+import app.chessy.game.MoveRecord
+import app.chessy.game.NewGameConfig
+import app.chessy.game.OpponentProfile
+import app.chessy.game.Phase
+import app.chessy.game.PlayerRating
+import app.chessy.game.SavedGameSummary
+import app.chessy.game.SideChoice
+import app.chessy.ui.settings.NewGamePrefs
+import app.chessy.ui.settings.SettingsRepository
+import app.chessy.ui.settings.SkinMode
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * 截图用的测试脚手架：用脚本控制器渲染真实界面，然后对窗口做 PixelCopy 存 PNG。
+ *
+ * 为什么不用 `adb shell screencap`：这台模拟器是无窗口的 ATD 镜像，SurfaceFlinger 的
+ * composition list 是空的，`screencap` / `screenrecord` 只能拿到全黑图；Compose 的窗口捕获
+ * 仍然能拿到真实像素。截图前用 `adb shell wm size` 设成外屏 / 内屏尺寸。
+ */
+@RunWith(AndroidJUnit4::class)
+class ScreenshotHarness {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val suffix: String
+        get() = InstrumentationRegistry.getArguments().getString("suffix") ?: "outer"
+
+    // ---------- 页面 ----------
+
+    @Test(timeout = 120_000)
+    fun homeEmpty_light() = capture("home_empty_light") { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun homeEmpty_dark() = capture("home_empty_dark") { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun homeSaved_light() = capture("home_saved_light") { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(summary = summary())
+    }
+
+    @Test(timeout = 120_000)
+    fun homeSaved_dark() = capture("home_saved_dark") { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(summary = summary())
+    }
+
+    @Test(timeout = 120_000)
+    fun newGame_light() = capture("new_game_light", Routes.NEW_GAME) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        repo.applyNewGame(NewGamePrefs(opponentElo = 1200, side = SideChoice.WHITE, assist = AssistLevel.FULL))
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun newGame_dark() = capture("new_game_dark", Routes.NEW_GAME) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        repo.applyNewGame(NewGamePrefs(opponentElo = 1200, side = SideChoice.WHITE, assist = AssistLevel.FULL))
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun game_light() = capture("game_light", Routes.GAME) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun game_dark() = capture("game_dark", Routes.GAME) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun gameEnd_light() = capture("game_over_light", Routes.GAME) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame(over = true))
+    }
+
+    @Test(timeout = 120_000)
+    fun gameEnd_dark() = capture("game_over_dark", Routes.GAME) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame(over = true))
+    }
+
+    @Test(timeout = 120_000)
+    fun settings_light() = capture("settings_light", Routes.SETTINGS) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun settings_dark() = capture("settings_dark", Routes.SETTINGS) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController()
+    }
+
+    // ---------- 渲染 + 截图 ----------
+
+    private fun capture(name: String, route: String = Routes.HOME, setup: (SettingsRepository) -> GameController) {
+        val repo = SettingsRepository(context)
+        val controller = setup(repo)
+        compose.setContent { ChessyUi(controller = controller, settings = repo, startRoute = route) }
+        compose.waitForIdle()
+        // 让 DataStore 的皮肤 / 新对局偏好先落地，再等一帧稳定
+        Thread.sleep(900)
+        compose.waitForIdle()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(context.filesDir, "${name}_$suffix.png")
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("SHOT ${file.absolutePath} ${bitmap.width}x${bitmap.height}")
+    }
+
+    /** 深色 / 浅色皮肤先写进 DataStore，首帧之后就会切过来。 */
+    private fun SettingsRepository.applyTheme(mode: SkinMode) = runBlocking {
+        setSkin(mode)
+        setSound(true)
+        setHaptics(true)
+        setShowCoordinates(true)
+    }
+
+    private fun SettingsRepository.applyNewGame(prefs: NewGamePrefs) = runBlocking {
+        setNewGamePrefs(prefs)
+    }
+
+    private fun summary() = SavedGameSummary(
+        gameId = 7,
+        opponent = OpponentProfile("老周", 1200, "1200 分 · 初级"),
+        moveCount = 23,
+        humanColor = ChessColor.WHITE,
+        updatedAtMillis = System.currentTimeMillis() - 4 * 60_000,
+    )
+
+    /**
+     * 意大利开局走到 Blackburne Shilling 的一路：双方都有吃子，最后黑后 Qxe4+ 将军。
+     * 白方轮走且在将军状态，正好看教练气泡、吃子条和将军格。
+     */
+    private fun italianGame(over: Boolean = false): GameUiState {
+        val uciMoves = listOf(
+            "e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "c6d4",
+            "f3e5", "d8g5", "e5f7", "g5g2", "h1f1", "g2e4",
+        )
+        val game = Game()
+        val records = ArrayList<MoveRecord>()
+        for ((index, uci) in uciMoves.withIndex()) {
+            val move = Move.parseUci(uci)
+            val san = game.current.san(move)
+            game.play(move)
+            records += MoveRecord(uci, san, game.current.fen(), byHuman = index % 2 == 0)
+        }
+        if (over) game.resign(ChessColor.WHITE)
+        val position = game.current
+
+        val capturedByWhite = ArrayList<PieceType>()
+        val capturedByBlack = ArrayList<PieceType>()
+        game.moves.forEachIndexed { i, m ->
+            val before = game.positions[i]
+            if (before.isCapture(m)) {
+                val victim = if (before.isEnPassant(m)) PieceType.PAWN else before.pieceAt(m.to)!!.type
+                if (before.sideToMove == ChessColor.WHITE) capturedByWhite += victim else capturedByBlack += victim
+            }
+        }
+        val value = { t: PieceType ->
+            when (t) {
+                PieceType.PAWN -> 1
+                PieceType.KNIGHT, PieceType.BISHOP -> 3
+                PieceType.ROOK -> 5
+                PieceType.QUEEN -> 9
+                PieceType.KING -> 0
+            }
+        }
+        val human = ChessColor.WHITE
+        val phase = if (over) Phase.GAME_OVER else Phase.HUMAN_TO_MOVE
+        val legal = if (phase == Phase.HUMAN_TO_MOVE) {
+            position.legalMoves().groupBy({ it.from.name }, { it.uci() })
+        } else {
+            emptyMap()
+        }
+        return GameUiState(
+            gameId = 42,
+            fen = position.fen(),
+            humanColor = human,
+            sideToMove = position.sideToMove,
+            phase = phase,
+            moves = records,
+            lastMove = uciMoves.last(),
+            checkSquare = if (position.isCheck()) position.kingSquare(position.sideToMove).name else null,
+            legalMoves = legal,
+            opponent = OpponentProfile("老周", 1200, "1200 分 · 初级"),
+            result = if (over) game.result else GameResult.ONGOING,
+            endReason = if (over) EndReason.RESIGNATION else EndReason.NONE,
+            capturedByWhite = capturedByWhite,
+            capturedByBlack = capturedByBlack,
+            materialDiff = capturedByWhite.sumOf(value) - capturedByBlack.sumOf(value),
+            canUndo = records.isNotEmpty(),
+            config = NewGameConfig(opponentElo = 1200, side = SideChoice.WHITE),
+        )
+    }
+
+    private class ScriptedController(
+        private val summary: SavedGameSummary? = null,
+        initialState: GameUiState? = null,
+    ) : GameController {
+        private val _state = MutableStateFlow(initialState)
+        override val state: StateFlow<GameUiState?> = _state
+        private val _events = MutableSharedFlow<GameEvent>(extraBufferCapacity = 8)
+        override val events: SharedFlow<GameEvent> = _events
+
+        override suspend fun playerRating() = PlayerRating(rating = 1180, games = 12)
+        override suspend fun savedGameSummary(): SavedGameSummary? = summary
+        override suspend fun resumeLast(): Boolean = summary != null
+        override fun newGame(config: NewGameConfig) {}
+        override fun play(uci: String) {}
+        override fun undo() {}
+        override fun resign() {}
+        override fun offerDraw() {}
+        override fun exportPgn(): String = ""
+        override fun onAppBackground() {}
+        override fun onAppForeground() {}
+    }
+}

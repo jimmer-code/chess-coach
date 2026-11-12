@@ -1,0 +1,161 @@
+package app.chessy.ui
+
+import android.app.Activity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import app.chessy.game.GameController
+import app.chessy.ui.board.BoardSkin
+import app.chessy.ui.game.GameScreen
+import app.chessy.ui.game.GameViewModel
+import app.chessy.ui.home.HomeScreen
+import app.chessy.ui.home.HomeViewModel
+import app.chessy.ui.newgame.NewGameScreen
+import app.chessy.ui.newgame.NewGameViewModel
+import app.chessy.ui.settings.AppSettings
+import app.chessy.ui.settings.SettingsRepository
+import app.chessy.ui.settings.SettingsScreen
+import app.chessy.ui.settings.SettingsViewModel
+import app.chessy.ui.settings.SkinMode
+import app.chessy.ui.sound.GameSounds
+import app.chessy.ui.theme.ChessyTheme
+import app.chessy.ui.theme.chessyPalette
+
+object Routes {
+    const val HOME = "home"
+    const val NEW_GAME = "new_game"
+    const val GAME = "game"
+    const val SETTINGS = "settings"
+}
+
+/**
+ * App 根：主题（跟皮肤 / 系统亮暗切换）+ 单例音效 + 导航。
+ * MainActivity 和 UI 测试都从这里进入，测试可以传自己的 GameController。
+ */
+@Composable
+fun ChessyUi(
+    controller: GameController,
+    settings: SettingsRepository,
+    startRoute: String = Routes.HOME,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val appSettings by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val dark = when (appSettings.skin) {
+        SkinMode.SYSTEM -> systemDark
+        SkinMode.WOOD -> false
+        SkinMode.DARK -> true
+    }
+    val boardSkin = if (dark) BoardSkin.DARK else BoardSkin.WOOD
+    val context = LocalContext.current
+    val sounds = remember { GameSounds(context.applicationContext) }
+    DisposableEffect(Unit) {
+        onDispose { sounds.release() }
+    }
+
+    ChessyTheme(darkTheme = dark) {
+        CompositionLocalProvider(
+            LocalAppSettings provides appSettings,
+            LocalBoardSkin provides boardSkin,
+            LocalSounds provides sounds,
+        ) {
+            SystemBarIcons(dark = dark)
+            Box(Modifier.fillMaxSize().background(chessyPalette().background)) {
+                ChessyNavHost(controller = controller, settings = settings, startRoute = startRoute)
+            }
+        }
+    }
+}
+
+/** 状态栏 / 导航栏图标颜色跟随主题。 */
+@Composable
+private fun SystemBarIcons(dark: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+    }
+}
+
+@Composable
+private fun ChessyNavHost(controller: GameController, settings: SettingsRepository, startRoute: String) {
+    val navController = rememberNavController()
+
+    NavHost(navController = navController, startDestination = startRoute) {
+        composable(Routes.HOME) {
+            val factory = remember(controller) {
+                viewModelFactory { initializer { HomeViewModel(controller) } }
+            }
+            val vm: HomeViewModel = viewModel(factory = factory)
+            HomeScreen(
+                viewModel = vm,
+                onOpenGame = { navController.navigate(Routes.GAME) { launchSingleTop = true } },
+                onNewGame = { navController.navigate(Routes.NEW_GAME) { launchSingleTop = true } },
+                onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+            )
+        }
+
+        composable(Routes.NEW_GAME) {
+            val factory = remember(controller, settings) {
+                viewModelFactory { initializer { NewGameViewModel(controller, settings) } }
+            }
+            val vm: NewGameViewModel = viewModel(factory = factory)
+            NewGameScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onStarted = {
+                    navController.navigate(Routes.GAME) {
+                        popUpTo(Routes.HOME)
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable(Routes.GAME) {
+            val factory = remember(controller) {
+                viewModelFactory { initializer { GameViewModel(controller) } }
+            }
+            val vm: GameViewModel = viewModel(factory = factory)
+            GameScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onNewGame = { navController.navigate(Routes.NEW_GAME) { launchSingleTop = true } },
+                onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                onHome = {
+                    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                        navController.navigate(Routes.HOME) { launchSingleTop = true }
+                    }
+                },
+            )
+        }
+
+        composable(Routes.SETTINGS) {
+            val factory = remember(settings) {
+                viewModelFactory { initializer { SettingsViewModel(settings) } }
+            }
+            val vm: SettingsViewModel = viewModel(factory = factory)
+            SettingsScreen(viewModel = vm, onBack = { navController.popBackStack() })
+        }
+    }
+}
