@@ -1,0 +1,69 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+}
+
+// Personal sideload build: LLM gateway client keys come from local.properties (never committed).
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun lp(key: String) = (localProps.getProperty(key) ?: "").trim()
+
+android {
+    namespace = "app.chessy"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "app.chessy"
+        minSdk = 33
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk { abiFilters += "arm64-v8a" }
+        buildConfigField("String", "CMD_GATEWAY_KEY", "\"${lp("cmd.key")}\"")
+        buildConfigField("String", "OPENCODE_GATEWAY_KEY", "\"${lp("opencode.key")}\"")
+    }
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+dependencies {
+    implementation(project(":core-chess"))
+    implementation(project(":openings"))
+    implementation(project(":coach"))
+    implementation(project(":llm"))
+    implementation(project(":engine-maia"))
+    implementation(project(":engine-sf"))
+
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.kotlin.test)
+}

@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.kotlin/
+/captures
+.cxx/
+# large model / engine binaries are fetched by scripts, never committed
+*.onnx
+*.nnue
+art/cache/
