@@ -1,0 +1,809 @@
+package app.chessy.coaching
+
+import android.os.PowerManager
+import app.chessy.coach.EvalWords
+import app.chessy.coach.Explain
+import app.chessy.coach.Fact
+import app.chessy.coach.FactKind
+import app.chessy.coach.Facts
+import app.chessy.coach.HintPlan
+import app.chessy.coach.Hints
+import app.chessy.coach.MoveAnalyzer
+import app.chessy.coach.MoveFacts
+import app.chessy.coach.Verdict as CoachVerdict
+import app.chessy.coach.Verdicts
+import app.chessy.core.Color
+import app.chessy.core.GameResult
+import app.chessy.core.Move
+import app.chessy.core.PieceType
+import app.chessy.core.Position
+import app.chessy.core.Square
+import app.chessy.game.AssistLevel
+import app.chessy.game.BubbleTone
+import app.chessy.game.CoachBubble
+import app.chessy.game.CoachController
+import app.chessy.game.CoachPrefs
+import app.chessy.game.CoachUiState
+import app.chessy.game.EvalView
+import app.chessy.game.GameController
+import app.chessy.game.GameUiState
+import app.chessy.game.HintView
+import app.chessy.game.IdeaCardView
+import app.chessy.game.MoveRecord
+import app.chessy.game.MoveVerdict
+import app.chessy.game.OpeningBranch
+import app.chessy.game.OpeningLine
+import app.chessy.game.Phase
+import app.chessy.game.RuleCard
+import app.chessy.game.RuleKind
+import app.chessy.game.WhySource
+import app.chessy.game.WhyView
+import app.chessy.llm.ExplainRequest
+import app.chessy.llm.ExplainResult
+import app.chessy.llm.LlmClient
+import app.chessy.maia.MaiaResult
+import app.chessy.openings.OpeningBook
+import app.chessy.sf.SfLine
+import app.chessy.sf.SfResult
+import app.chessy.sf.WinChance
+import app.chessy.ui.board.BoardArrow
+import app.chessy.ui.board.BoardOverlay
+import app.chessy.ui.board.MarkKind
+import app.chessy.ui.board.SquareMark
+import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * 真实教练控制器（T-14）：订阅 [game] 的状态，产出 CoachUiState。
+ *
+ * 数据源：Stockfish（经 [Analyzer]，生产 = EngineHub.stockfish()）给局势和最佳着法；
+ * :coach 的 Facts / MoveAnalyzer / Explain 给事实层和离线模板；:llm 的 LlmClient 给
+ * 联网"为什么？"；:openings 给开局条和分支名；Maia（EngineHost.predict）给开局分支概率。
+ *
+ * 线程约定：全部可变状态只在 [scope]（生产 = 主线程）上读写；引擎和 LLM 调用切到
+ * [compute]。Facts / Explain 是纯 Kotlin 亚毫秒级，直接在主线程算；开局库第一次加载要
+ * 解析约 1MB JSON，启动时在后台预热（[bookLoaded] 之前开局条暂缺）。
+ *
+ * 省电（PLAN 9，硬要求）：
+ * - 每个局面最多分析一次，结果按局面键 LRU 256；提示用的 MultiPV 3 单独一个键。
+ * - 新局面出现时，还在跑的"不再需要"的分析立即取消（当前局面 + 判语依赖之外的都算过时）。
+ * - 温控 ≥ MODERATE 节点数减半，≥ SEVERE 不分析（eval = null、不出判语、提示只有通用第 1 级）。
+ * - App 进后台：取消所有分析和讲解（EngineHub 同时关掉 Stockfish），回前台只补算当前局面。
+ * - 对局结束后不再分析新局面；OFF 档完全不调 Stockfish。
+ */
+class RealCoachController(
+    private val game: GameController,
+    private val engine: CoachEngine,
+    private val llm: LlmClient,
+    private val rules: RuleCardStore,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val nodesPerPosition: Long = 1_000_000,
+    private val nodesForHint: Long = 1_500_000,
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
+) : CoachController {
+
+    private val _state = MutableStateFlow(CoachUiState())
+    override val state: StateFlow<CoachUiState> = _state
+
+    private var prefs = CoachPrefs()
+
+    // ---- 每一局的位置簿：fens[i]/keys[i] = 第 i 步（0 起）走之前的局面；fens[size] = 当前 ----
+    private var gameId = -1L
+    private val fens = ArrayList<String>()
+    private val keys = ArrayList<String>()
+    private val moveFacts = HashMap<Int, MoveFacts>()
+    private val verdicts = LinkedHashMap<Int, MoveVerdict>()
+
+    // ---- 分析缓存与在跑任务 ----
+    private val cache = object : LinkedHashMap<String, SfResult>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SfResult>) = size > 256
+    }
+    private var analyzeJob: Job? = null
+    private var analyzeKey: String? = null
+    private val failedKeys = HashSet<String>()
+
+    private var thermal = PowerManager.THERMAL_STATUS_NONE
+    private var foreground = true
+
+    // ---- 界面状态（非来自 game.state 的部分）----
+    private var hintLevel = 0
+    private var hintRequestedFor: String? = null   // 已为这个局面键排过 MultiPV 3
+    private var hintPlanFor: String? = null
+    private var hintPlan: HintPlan? = null
+    private var whyView: WhyView? = null
+    private var whyJob: Job? = null
+    private var ruleCardView: RuleCard? = null
+
+    private var lastOpening: OpeningLine? = null
+    private var branchesJob: Job? = null
+    private var branchesDone: String? = null       // 已为这个 FEN 算过分支
+    private var branchesView: List<OpeningBranch> = emptyList()
+    private var humanElo = 800
+
+    private val factsCache = object : LinkedHashMap<String, List<Fact>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Fact>>) = size > 64
+    }
+
+    @Volatile private var bookLoaded = false
+
+    init {
+        scope.launch { game.state.collect { onGame(it) } }
+        scope.launch { engine.thermalStatus.collect { t -> thermal = t; onGame(game.state.value) } }
+        scope.launch {
+            engine.inForeground.collect { f ->
+                if (foreground == f) return@collect
+                foreground = f
+                if (f) failedKeys.clear()   // Stockfish 被重启后允许重试
+                onGame(game.state.value)
+            }
+        }
+        // 开局库首次解析约 1MB JSON，放后台；好了以后补一次重绘把开局条填上
+        scope.launch {
+            withContext(compute) { runCatching { OpeningBook.load() } }
+            bookLoaded = true
+            onGame(game.state.value)
+        }
+    }
+
+    // ---------- CoachController ----------
+
+    override fun requestHint() {
+        val g = game.state.value ?: return
+        if (g.config.assist == AssistLevel.OFF || g.phase != Phase.HUMAN_TO_MOVE ||
+            g.result != GameResult.ONGOING
+        ) return
+        if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+            hintLevel = 1
+            publish(g)
+            return
+        }
+        if (hintLevel >= 3) return
+        hintLevel++
+        hintRequestedFor = keys.lastOrNull()
+        pumpAnalyses()
+        publish(g)
+    }
+
+    override fun dismissHint() {
+        hintLevel = 0
+        hintRequestedFor = null
+        publish(game.state.value)
+    }
+
+    override fun askWhy(ply: Int) {
+        val g = game.state.value ?: return
+        if (g.config.assist == AssistLevel.OFF) return
+        val rec = g.moves.getOrNull(ply) ?: return
+        val fenBefore = fens.getOrNull(ply) ?: return
+        val question = when {
+            !rec.byHuman -> "它走 ${rec.san} 想干什么？"
+            verdicts[ply] in BAD_VERDICTS -> "为什么 ${rec.san} 不好？"
+            else -> "${rec.san} 好在哪里？"
+        }
+        val online = prefs.allowOnline
+        whyView = WhyView(
+            ply = ply, question = question, loading = true, text = null,
+            source = if (online) WhySource.ONLINE else WhySource.OFFLINE,
+        )
+        publish(g)
+        whyJob?.cancel()
+        val human = g.humanColor
+        whyJob = scope.launch {
+            val view = if (!online) {
+                WhyView(ply, question, loading = false, text = offlineWhy(g, ply, rec, fenBefore, human), source = WhySource.OFFLINE)
+            } else {
+                val res = try {
+                    withContext(compute) {
+                        llm.explain(buildExplainRequest(g, ply, rec, fenBefore, question, human))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ExplainResult.Fallback("offline")
+                }
+                when (res) {
+                    is ExplainResult.Ok ->
+                        WhyView(ply, question, loading = false, text = res.text, source = WhySource.ONLINE)
+                    is ExplainResult.Fallback ->
+                        WhyView(ply, question, loading = false, text = offlineWhy(g, ply, rec, fenBefore, human), source = WhySource.OFFLINE)
+                }
+            }
+            whyView = view
+            publish(game.state.value)
+        }
+    }
+
+    override fun dismissWhy() {
+        whyJob?.cancel()
+        whyView = null
+        publish(game.state.value)
+    }
+
+    override fun dismissRuleCard() {
+        ruleCardView = null
+        publish(game.state.value)
+    }
+
+    override fun setPreferences(prefs: CoachPrefs) {
+        this.prefs = prefs
+        publish(game.state.value)
+    }
+
+    // ---------- 对局状态 ----------
+
+    private fun onGame(g: GameUiState?) {
+        if (g == null) {
+            resetAll()
+            _state.value = CoachUiState()
+            return
+        }
+        if (g.gameId != gameId) resetForNewGame(g)
+        syncMoves(g)
+        pumpAnalyses()
+        publish(g)
+        pumpBranches(g)
+    }
+
+    private fun resetAll() {
+        analyzeJob?.cancel(); analyzeJob = null; analyzeKey = null
+        branchesJob?.cancel(); branchesJob = null
+        whyJob?.cancel(); whyJob = null
+        gameId = -1L
+        fens.clear(); keys.clear(); moveFacts.clear(); verdicts.clear()
+        hintLevel = 0; hintRequestedFor = null; hintPlanFor = null; hintPlan = null
+        whyView = null; ruleCardView = null
+        lastOpening = null; branchesDone = null; branchesView = emptyList()
+    }
+
+    private fun resetForNewGame(g: GameUiState) {
+        resetAll()
+        gameId = g.gameId
+        fens += Position.START.fen()
+        keys += Position.START.positionKey()
+        scope.launch { humanElo = runCatching { game.playerRating().rating }.getOrDefault(800) }
+    }
+
+    /** 把 fens/keys/moveFacts 对齐到 moves；检查新追加的步（规则卡、提示自动收起）。 */
+    private fun syncMoves(g: GameUiState) {
+        val n = g.moves.size
+        while (fens.size < n + 1) {
+            val i = fens.size - 1
+            val rec = g.moves[i]
+            fens += rec.fenAfter
+            keys += Position.fromFen(rec.fenAfter).positionKey()
+            onMoveAppended(g, i, rec)
+        }
+        if (fens.size > n + 1) {
+            while (fens.size > n + 1) {
+                fens.removeAt(fens.lastIndex)
+                keys.removeAt(keys.lastIndex)
+            }
+            moveFacts.keys.removeAll { it >= n }
+            verdicts.keys.removeAll { it >= n }
+            dismissHintInternal()
+            whyView?.let { if (it.ply >= n) { whyView = null; whyJob?.cancel() } }
+        }
+        if (g.phase == Phase.GAME_OVER && hintLevel > 0) dismissHintInternal()
+    }
+
+    private fun onMoveAppended(g: GameUiState, i: Int, rec: MoveRecord) {
+        val mf = runCatching { MoveAnalyzer.analyze(fens[i], rec.uci) }.getOrNull()
+        if (mf != null) moveFacts[i] = mf
+        if (ruleCardView == null && mf != null) {
+            val kind = when {
+                mf.isCastle -> RuleKind.CASTLING
+                mf.isEnPassant -> RuleKind.EN_PASSANT
+                mf.isPromotion -> RuleKind.PROMOTION
+                else -> null
+            }
+            if (kind != null && !rules.seen(kind)) {
+                rules.markSeen(kind)
+                ruleCardView = ruleCard(kind)
+            }
+        }
+        if (rec.byHuman && hintLevel > 0) dismissHintInternal()
+    }
+
+    private fun dismissHintInternal() {
+        hintLevel = 0
+        hintRequestedFor = null
+        hintPlanFor = null
+        hintPlan = null
+    }
+
+    // ---------- Stockfish 分析 ----------
+
+    private class SfTask(val fen: String, val nodes: Long, val multiPv: Int)
+
+    private fun analysisOf(positionKey: String): SfResult? =
+        cache["$positionKey#mpv1"] ?: cache["$positionKey#mpv3"]
+
+    /** 还需要算的局面（按优先级排）：提示的 MultiPV > 当前局面 > 判语补算。 */
+    private fun wantedAnalyses(g: GameUiState): Map<String, SfTask> {
+        val out = LinkedHashMap<String, SfTask>()
+        if (g.config.assist == AssistLevel.OFF) return out
+        if (!foreground || thermal >= PowerManager.THERMAL_STATUS_SEVERE) return out
+        if (g.phase == Phase.GAME_OVER) return out
+        val hot = thermal >= PowerManager.THERMAL_STATUS_MODERATE
+        val nodes = if (hot) nodesPerPosition / 2 else nodesPerPosition
+        val curKey = keys.lastOrNull() ?: return out
+        if (hintRequestedFor == curKey) {
+            out["$curKey#mpv3"] = SfTask(g.fen, if (hot) nodesForHint / 2 else nodesForHint, 3)
+        }
+        out["$curKey#mpv1"] = SfTask(g.fen, nodes, 1)
+        for (i in g.moves.indices) {
+            if (!g.moves[i].byHuman || i in verdicts) continue
+            val bk = "${keys[i]}#mpv1"
+            val ak = "${keys[i + 1]}#mpv1"
+            if (bk !in cache && bk !in out) out[bk] = SfTask(fens[i], nodes, 1)
+            if (ak !in cache && ak !in out) out[ak] = SfTask(fens[i + 1], nodes, 1)
+        }
+        return out
+    }
+
+    /**
+     * 单跑道分析泵：取消不再需要的在跑任务，然后取第一个还没算过的去跑。
+     * 完成的任务会回来再调一次自己，把队列里的下一个顶上来（测试里假引擎是同步的，
+     * 靠尾部 isActive 检查继续循环，不会递归爆栈）。
+     */
+    private fun pumpAnalyses() {
+        while (true) {
+            val g = game.state.value ?: return
+            val wanted = wantedAnalyses(g)
+            val running = analyzeJob
+            if (running != null && analyzeKey !in wanted.keys) {
+                running.cancel()
+                analyzeJob = null
+                analyzeKey = null
+            }
+            if (analyzeJob?.isActive == true) return
+            val next = wanted.entries.firstOrNull { it.key !in cache && it.key !in failedKeys } ?: return
+            val key = next.key
+            val task = next.value
+            analyzeKey = key
+            analyzeJob = scope.launch {
+                val result = try {
+                    withContext(compute) { engine.analyze(task.fen, task.nodes, task.multiPv) }
+                } catch (e: CancellationException) {
+                    null   // 被取消：不写缓存、不记失败
+                } catch (e: Exception) {
+                    failedKeys += key
+                    null
+                }
+                if (result != null) cache[key] = result
+                if (analyzeKey == key) {
+                    analyzeJob = null
+                    analyzeKey = null
+                }
+                pumpAnalyses()
+                publish(game.state.value)
+            }
+            if (analyzeJob?.isActive == true) return
+        }
+    }
+
+    // ---------- 判语 / 胜率 ----------
+
+    private fun fenStm(fen: String): Color =
+        if (fen.split(' ').getOrNull(1) == "b") Color.BLACK else Color.WHITE
+
+    /** fens[idx] 局面的人方胜率；没分析出分时，终局局面按结果折算。 */
+    private fun winHumanAt(idx: Int, human: Color): Double? {
+        val fen = fens.getOrNull(idx) ?: return null
+        val key = keys.getOrNull(idx) ?: return null
+        val line = analysisOf(key)?.lines?.firstOrNull()
+        if (line != null) {
+            val w = WinChance.fromLine(line)
+            return if (fenStm(fen) == human) w else 1.0 - w
+        }
+        return terminalWin(fen, human)
+    }
+
+    private fun terminalWin(fen: String, human: Color): Double? {
+        val p = runCatching { Position.fromFen(fen) }.getOrNull() ?: return null
+        return when {
+            p.isCheckmate() -> if (p.sideToMove == human) 0.0 else 1.0
+            p.isStalemate() || p.isInsufficientMaterial() || p.halfmoveClock >= 100 -> 0.5
+            else -> null
+        }
+    }
+
+    private fun fillVerdicts(g: GameUiState, human: Color) {
+        for (i in g.moves.indices) {
+            if (!g.moves[i].byHuman || i in verdicts) continue
+            val wb = winHumanAt(i, human) ?: continue
+            val wa = winHumanAt(i + 1, human) ?: continue
+            val best = analysisOf(keys[i])?.bestMove?.takeIf { it.isNotEmpty() }
+            verdicts[i] = MoveVerdict.valueOf(
+                Verdicts.classify(wb, wa, g.moves[i].uci == best).name,
+            )
+        }
+    }
+
+    // ---------- 气泡 ----------
+
+    private fun bubbleFor(g: GameUiState, human: Color, curFacts: List<Fact>): CoachBubble? {
+        val last = g.moves.lastOrNull() ?: return null
+        val i = g.moves.lastIndex
+        val fenBefore = fens.getOrNull(i) ?: return null
+        if (!last.byHuman) {
+            val threats = threatsOfMove(i)
+            // 上一步人是 MISTAKE/BLUNDER 而对手这步没有新威胁：保留你那句，让你看得到错在哪
+            if (threats.isEmpty() && i >= 1 && g.moves[i - 1].byHuman) {
+                val pv = verdicts[i - 1]
+                if (pv == MoveVerdict.MISTAKE || pv == MoveVerdict.BLUNDER) {
+                    val best = analysisOf(keys[i - 1])?.bestMove?.takeIf { it.isNotEmpty() }
+                    Explain.ownMove(fens[i - 1], g.moves[i - 1].uci, CoachVerdict.valueOf(pv.name), best, max = 2)
+                        .joinToString("").ifEmpty { null }?.let { return CoachBubble(it, BubbleTone.WARN, i - 1) }
+                }
+            }
+            val hanging = curFacts.any { it.kind == FactKind.HANGING && it.side == human.opposite }
+            val text = Explain.opponentMove(fenBefore, last.uci, human).firstOrNull() ?: return null
+            val tone = if (threats.isNotEmpty() || hanging) BubbleTone.WARN else BubbleTone.INFO
+            return CoachBubble(text, tone, i)
+        }
+        val v = verdicts[i] ?: return null
+        val best = analysisOf(keys[i])?.bestMove?.takeIf { it.isNotEmpty() }
+        // 两句都给：坏棋时第一句常是"这步把优势让出去了"，有用的"更好的是 X"在第二句。
+        val text = Explain.ownMove(fenBefore, last.uci, CoachVerdict.valueOf(v.name), best, max = 2)
+            .joinToString("").ifEmpty { null } ?: return null
+        val tone = when (v) {
+            MoveVerdict.BEST, MoveVerdict.GOOD -> BubbleTone.PRAISE
+            MoveVerdict.INACCURACY -> BubbleTone.INFO
+            else -> BubbleTone.WARN
+        }
+        return CoachBubble(text, tone, i)
+    }
+
+    private fun threatsOfMove(ply: Int): List<Fact> {
+        moveFacts[ply]?.let { return it.newThreats }
+        val g = game.state.value ?: return emptyList()
+        val rec = g.moves.getOrNull(ply) ?: return emptyList()
+        val fenBefore = fens.getOrNull(ply) ?: return emptyList()
+        val mf = runCatching { MoveAnalyzer.analyze(fenBefore, rec.uci) }.getOrNull() ?: return emptyList()
+        moveFacts[ply] = mf
+        return mf.newThreats
+    }
+
+    /** 对手新威胁事实 → THREAT 箭头（映射规则见任务单）。 */
+    private fun threatArrows(fact: Fact): List<BoardArrow> = when (fact.kind) {
+        FactKind.HANGING -> fact.squares.getOrNull(1)?.let {
+            listOf(BoardArrow(it, fact.squares[0], MarkKind.THREAT))
+        } ?: emptyList()
+        FactKind.FORK -> fact.squares.drop(1).map { BoardArrow(fact.squares[0], it, MarkKind.THREAT) }
+        FactKind.PIN, FactKind.SKEWER -> fact.squares.getOrNull(2)?.let {
+            listOf(BoardArrow(fact.squares[0], it, MarkKind.THREAT))
+        } ?: emptyList()
+        FactKind.MATE_THREAT -> fact.squares.getOrNull(1)?.let {
+            listOf(BoardArrow(fact.squares[0], it, MarkKind.THREAT))
+        } ?: emptyList()
+        FactKind.CHECK -> fact.squares.getOrNull(1)?.let {
+            listOf(BoardArrow(it, fact.squares[0], MarkKind.THREAT))
+        } ?: emptyList()
+        else -> emptyList()
+    }
+
+    private fun factsOf(fen: String): List<Fact> =
+        factsCache.getOrPut(fen) { runCatching { Facts.of(fen) }.getOrDefault(emptyList()) }
+
+    // ---------- 提示 ----------
+
+    private fun hintPlan(g: GameUiState): HintPlan? {
+        val curKey = keys.lastOrNull() ?: return null
+        // MultiPV 3 落盘后要重算（先按 mpv1 出的简版不算数）
+        val usedKey = when {
+            "$curKey#mpv3" in cache -> "$curKey#mpv3"
+            "$curKey#mpv1" in cache -> "$curKey#mpv1"
+            else -> return null
+        }
+        if (hintPlanFor == usedKey) return hintPlan
+        val a = cache.getValue(usedKey)
+        val best = a.bestMove.ifEmpty { a.lines.firstOrNull()?.moves?.firstOrNull() } ?: return null
+        val alts = a.lines.drop(1).mapNotNull { it.moves.firstOrNull() }
+        val p = runCatching { Hints.plan(g.fen, best, alts) }.getOrNull() ?: return null
+        hintPlanFor = usedKey
+        hintPlan = p
+        return p
+    }
+
+    private fun focusNames(squares: List<String>, fen: String): String {
+        val pos = runCatching { Position.fromFen(fen) }.getOrNull()
+        return squares.joinToString("、") { sq ->
+            val piece = pos?.pieceAt(runCatching { Square.parse(sq) }.getOrNull() ?: return@joinToString sq)
+            if (piece != null) "$sq 的${pieceZh(piece.type)}" else sq
+        }
+    }
+
+    // ---------- 开局 ----------
+
+    private fun openingLine(g: GameUiState): OpeningLine? {
+        if (!bookLoaded) return null
+        val found = runCatching { OpeningBook.identify(keys) }.getOrNull() ?: return null
+        val (info, idx) = found
+        val inBook = keys.lastIndex - idx <= 2
+        val card = runCatching { OpeningBook.ideaCard(info) }.getOrNull()
+        val name = listOfNotNull(info.familyZh, info.variationZh).joinToString(" · ")
+        return OpeningLine(
+            title = if (inBook) name else "已离开开局库（第 ${idx / 2 + 1} 步）",
+            eco = info.eco,
+            inBook = inBook,
+            idea = card?.let { IdeaCardView(it.summary, it.ideas, it.traps) },
+        )
+    }
+
+    private fun pumpBranches(g: GameUiState) {
+        val want = bookLoaded && foreground && g.config.assist != AssistLevel.OFF &&
+            g.phase == Phase.HUMAN_TO_MOVE && lastOpening?.inBook == true
+        if (!want) {
+            branchesJob?.cancel(); branchesJob = null
+            branchesDone = null; branchesView = emptyList()
+            return
+        }
+        if (branchesDone == g.fen || branchesJob?.isActive == true) return
+        branchesJob?.cancel()
+        branchesDone = null
+        branchesView = emptyList()
+        val fen = g.fen
+        val history = fens.toList()
+        val oppoElo = g.opponent.elo
+        branchesJob = scope.launch {
+            val res = runCatching {
+                if (!engine.awaitReady()) null
+                else withContext(compute) {
+                    val p = Position.fromFen(fen)
+                    engine.predict(history, p.legalMoves().map { it.uci() }, humanElo, oppoElo)
+                }
+            }.getOrNull()
+            val out = if (res == null) emptyList() else withContext(compute) { branchesOf(fen, res) }
+            val cur = game.state.value
+            if (cur != null && cur.fen == fen && cur.phase == Phase.HUMAN_TO_MOVE) {
+                branchesView = out
+                branchesDone = fen
+                publish(cur)
+            }
+        }
+    }
+
+    private fun branchesOf(fen: String, res: MaiaResult): List<OpeningBranch> {
+        val p = Position.fromFen(fen)
+        return res.moves.take(5).mapNotNull { mm ->
+            val mv = runCatching { Move.parseUci(mm.uci) }.getOrNull() ?: return@mapNotNull null
+            val next = runCatching { p.play(mv) }.getOrNull() ?: return@mapNotNull null
+            val info = runCatching { OpeningBook.lookup(next.positionKey()) }.getOrNull()
+            val san = runCatching { p.san(mv) }.getOrNull() ?: return@mapNotNull null
+            OpeningBranch(san, mm.uci, (mm.prob * 100f).roundToInt(), info?.nameZh, info?.hasIdeaCard == true)
+        }
+    }
+
+    // ---------- 为什么 ----------
+
+    private fun offlineWhy(
+        g: GameUiState, ply: Int, rec: MoveRecord, fenBefore: String, human: Color,
+    ): String {
+        val lines = if (rec.byHuman) {
+            val best = analysisOf(keys.getOrNull(ply) ?: "")?.bestMove?.takeIf { it.isNotEmpty() }
+            val v = verdicts[ply]?.let { CoachVerdict.valueOf(it.name) }
+            Explain.ownMove(fenBefore, rec.uci, v, best, max = 3)
+        } else {
+            Explain.opponentMove(fenBefore, rec.uci, human, max = 3)
+        }
+        return lines.joinToString(" ")
+    }
+
+    private fun buildExplainRequest(
+        g: GameUiState, ply: Int, rec: MoveRecord, fenBefore: String, question: String, human: Color,
+    ): ExplainRequest {
+        val pos = Position.fromFen(fenBefore)
+        val mf = runCatching { MoveAnalyzer.analyze(fenBefore, rec.uci) }.getOrNull()
+        val facts = runCatching { Facts.of(fenBefore) }.getOrDefault(emptyList())
+        val factsJson = Explain.factsJson(fenBefore, facts, mf)
+        val lines = ArrayList<String>()
+        val allowed = LinkedHashSet<String>()
+        // 走之前局面的最佳变化（最多 6 个半回合）
+        analysisOf(keys[ply])?.lines?.firstOrNull()?.moves?.take(6)?.let { ucis ->
+            val sans = uciToSans(fenBefore, ucis)
+            if (sans.isNotEmpty()) {
+                lines += sans.joinToString(" ")
+                allowed += sans
+            }
+        }
+        // 实际着法 + 走之后局面的 PV 前 4 个半回合（缓存有时）
+        val playedSan = runCatching { pos.san(Move.parseUci(rec.uci)) }.getOrDefault(rec.san)
+        val afterSans = fens.getOrNull(ply + 1)?.let { afterFen ->
+            keys.getOrNull(ply + 1)?.let { analysisOf(it) }?.lines?.firstOrNull()?.moves?.take(4)
+                ?.let { uciToSans(afterFen, it) }
+        }.orEmpty()
+        lines += (listOf(playedSan) + afterSans).joinToString(" ")
+        allowed += playedSan
+        allowed += afterSans
+        return ExplainRequest(
+            fen = fenBefore,
+            question = question,
+            factsJson = factsJson,
+            engineLines = lines,
+            allowedSan = allowed,
+            viewer = if (human == Color.WHITE) "white" else "black",
+        )
+    }
+
+    private fun uciToSans(fen: String, ucis: List<String>): List<String> {
+        var p = runCatching { Position.fromFen(fen) }.getOrNull() ?: return emptyList()
+        val out = ArrayList<String>(ucis.size)
+        for (u in ucis) {
+            val m = runCatching { Move.parseUci(u) }.getOrNull() ?: break
+            val san = runCatching { p.san(m) }.getOrNull() ?: break
+            out += san
+            p = runCatching { p.play(m) }.getOrNull() ?: break
+        }
+        return out
+    }
+
+    // ---------- 规则卡 ----------
+
+    private fun ruleCard(kind: RuleKind) = when (kind) {
+        RuleKind.CASTLING -> RuleCard(
+            kind, "王车易位",
+            "王向车的方向走两格，车跳到王的另一边。一局只能易位一次，王和车都没动过才行。" +
+                "被将军时、王经过的格子被攻击时不能易位。",
+        )
+        RuleKind.EN_PASSANT -> RuleCard(
+            kind, "吃过路兵",
+            "对方的兵一次走两格、正好停在你的兵旁边时，你可以像它只走了一格那样斜着吃掉它，" +
+                "只能在下一步马上吃。",
+        )
+        RuleKind.PROMOTION -> RuleCard(
+            kind, "兵的升变",
+            "兵走到对方底线时，必须变成后、车、象或马中的一个，通常选后。",
+        )
+    }
+
+    private fun pieceZh(t: PieceType) = when (t) {
+        PieceType.KING -> "王"; PieceType.QUEEN -> "后"; PieceType.ROOK -> "车"
+        PieceType.BISHOP -> "象"; PieceType.KNIGHT -> "马"; PieceType.PAWN -> "兵"
+    }
+
+    // ---------- 组装 ----------
+
+    private fun publish(g: GameUiState?) {
+        if (g == null) {
+            _state.value = CoachUiState()
+            return
+        }
+        val opening = openingLine(g).also { lastOpening = it }
+        if (g.config.assist == AssistLevel.OFF) {
+            _state.value = CoachUiState(enabled = false, opening = opening)
+            return
+        }
+        val human = g.humanColor
+        val humanToMove = g.phase == Phase.HUMAN_TO_MOVE
+        val severe = thermal >= PowerManager.THERMAL_STATUS_SEVERE
+        val curFacts = factsOf(g.fen)
+
+        fillVerdicts(g, human)
+
+        val eval = if (severe) null else evalView(g, human)
+        var bubble = bubbleFor(g, human, curFacts)
+
+        val arrows = ArrayList<BoardArrow>()
+        val marks = ArrayList<SquareMark>()
+        // 对手上一步的新威胁 → THREAT 箭头（最多 3 条）；对手思考时一个箭头都不画
+        if (humanToMove) {
+            val last = g.moves.lastOrNull()
+            if (last != null && !last.byHuman) {
+                var count = 0
+                for (f in threatsOfMove(g.moves.lastIndex)) {
+                    if (count >= 3) break
+                    for (a in threatArrows(f)) {
+                        if (count >= 3) break
+                        arrows += a
+                        count++
+                    }
+                }
+            }
+        }
+        // 挂着的子：你的 DANGER 脉动（任何时候都画），对方的 CHANCE（只在轮到你时画）
+        for (f in curFacts) {
+            if (f.kind != FactKind.HANGING || f.squares.isEmpty()) continue
+            if (f.side == human.opposite) {
+                marks += SquareMark(f.squares[0], MarkKind.DANGER, pulse = true)
+            } else if (humanToMove) {
+                marks += SquareMark(f.squares[0], MarkKind.CHANCE)
+            }
+        }
+
+        // 提示
+        var hint: HintView? = null
+        if (hintLevel > 0 && humanToMove) {
+            if (severe) {
+                hint = HintView(1, GENERIC_QUESTION, canGoDeeper = false)
+            } else {
+                val plan = hintPlan(g)
+                hint = when (hintLevel) {
+                    1 -> HintView(1, plan?.question ?: GENERIC_QUESTION, canGoDeeper = true)
+                    2 -> {
+                        if (plan == null) {
+                            HintView(2, STILL_THINKING, canGoDeeper = true)
+                        } else {
+                            plan.focusSquares.forEach { marks += SquareMark(it, MarkKind.HINT) }
+                            HintView(2, "看看这几个子：${focusNames(plan.focusSquares, g.fen)}", canGoDeeper = true)
+                        }
+                    }
+                    else -> {
+                        if (plan == null) {
+                            HintView(3, STILL_THINKING, canGoDeeper = false)
+                        } else {
+                            runCatching { Move.parseUci(plan.bestUci) }.getOrNull()?.let {
+                                arrows += BoardArrow(it.from.name, it.to.name, MarkKind.HINT)
+                            }
+                            HintView(3, plan.reason, canGoDeeper = false)
+                        }
+                    }
+                }
+            }
+        }
+
+        var overlay = BoardOverlay(arrows = arrows, marks = marks)
+        if (g.config.assist == AssistLevel.MODERATE) {
+            overlay = BoardOverlay(
+                arrows = arrows.filter { it.kind == MarkKind.THREAT || it.kind == MarkKind.HINT },
+                marks = marks.filter { it.kind == MarkKind.DANGER || it.kind == MarkKind.HINT },
+            )
+            if (bubble?.tone != BubbleTone.WARN) bubble = null
+        }
+
+        _state.value = CoachUiState(
+            enabled = true,
+            opening = opening,
+            openingBranches = if (opening?.inBook == true && humanToMove) branchesView else emptyList(),
+            eval = eval,
+            verdicts = LinkedHashMap(verdicts),
+            bubble = bubble,
+            overlay = overlay,
+            hint = hint,
+            why = whyView,
+            ruleCard = ruleCardView,
+            analyzing = analyzeJob?.isActive == true,
+        )
+    }
+
+    private fun evalView(g: GameUiState, human: Color): EvalView? {
+        val idx = keys.lastIndex
+        if (idx < 0) return null
+        val w = winHumanAt(idx, human) ?: return null
+        val line = analysisOf(keys[idx])?.lines?.firstOrNull()
+        return EvalView(
+            winChance = w.toFloat(),
+            words = EvalWords.describe(w),
+            numberText = if (prefs.showNumbers) numberText(line, g.fen, human) else null,
+        )
+    }
+
+    private fun numberText(line: SfLine?, fen: String, human: Color): String? {
+        line ?: return null
+        val stm = fenStm(fen)
+        line.mateIn?.let {
+            val m = if (stm == human) it else -it
+            return if (m > 0) "M$m" else "-M${-m}"
+        }
+        val cp = line.scoreCp ?: return null
+        val v = if (stm == human) cp else -cp
+        return String.format(Locale.US, "%+.1f", v / 100.0)
+    }
+
+    private companion object {
+        /** 温控 SEVERE（或还没有任何分析结果）时第 1 级提示的通用提问。 */
+        const val GENERIC_QUESTION = "想想：对手刚才那步想干什么？你哪个子最需要照顾？"
+        const val STILL_THINKING = "教练还在想，稍等……"
+        val BAD_VERDICTS = setOf(MoveVerdict.INACCURACY, MoveVerdict.MISTAKE, MoveVerdict.BLUNDER)
+    }
+}
