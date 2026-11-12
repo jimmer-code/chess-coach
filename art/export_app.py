@@ -38,16 +38,29 @@ SKINS = {"wood": "a", "dark": "c"}
 
 SPRITE_W = 384
 ALPHA_THRESHOLD = 3          # 判定"有内容"的 alpha 阈值
-# 裁切余量，单位是格（相对棋子包围盒）
-MARGIN = dict(left=0.10, right=0.30, top=0.06, bottom=0.26)
-SHADOW_FADE = 0.05           # 阴影在裁切框边缘的淡出宽度（占边长比例）
+# 裁切余量，单位是格（相对棋子包围盒）。
+# 横向/下面留得比棋子本身宽，是为了给接触阴影和右下方向的短投影留空间。
+MARGIN = dict(left=0.20, right=0.26, top=0.10, bottom=0.34)
+
+# ---- 阴影 ----
+# 渲染出来的投影会一直拖到画布右下角，直接导出去会被裁成硬边；这里用
+# 以底座锚点为中心的椭圆径向遮罩把它改造成柔和的接触阴影。
+SHADOW_RX = 0.50             # 椭圆横向半径（格），会被画布剩余空间自动收窄
+SHADOW_RY = 0.40             # 椭圆纵向半径（格）
+SHADOW_OX = 0.06             # 椭圆中心往右下偏一点（格）：投影比接触阴影略长
+SHADOW_OY = 0.04
+SHADOW_FALLOFF = 0.27        # 从最浓到 0 的过渡宽度（格），任务要求 ≥ 0.25
+SHADOW_CUT = 6               # alpha 低于这个值直接清零，去掉极淡底色
+SHADOW_EDGE = 14             # 阴影非零区离画布四边至少这么多像素（任务要求 12）
+
 BOARD_QUALITY = 90
 PIECE_QUALITY = 92
 ALPHA_QUALITY = 100
 
 # 底座中心落在格子里的位置（0 = 格子上沿，1 = 下沿）。
-# 60.5° 仰角下底座椭圆高约 0.6 格，0.62 让它落在中下部又不出格。
-ANCHOR_Y_IN_SQUARE = 0.62
+# 取 0.54 = 原型（T-4 的 art/previews/a/）里底座画在格子中心再往下 0.04 格；
+# 35° 下底座椭圆高约 0.41 格，0.54 时占 0.335~0.745，不出格。
+ANCHOR_Y_IN_SQUARE = 0.54
 
 PIECE_KEYS = ["wK", "wQ", "wR", "wB", "wN", "wP",
               "bK", "bQ", "bR", "bB", "bN", "bP"]
@@ -60,6 +73,8 @@ COLORS = {
         "frameEdge": "#3E2C1D",
         "coordOnLight": "#7A6248",
         "coordOnDark": "#EFE3CE",
+        "coordOnFrame": "#F4EAD6",
+        "frameBand": "#5B4129",
         "tray": "#5A4430",
         "lastMove": "#66F5C24A",
         "selected": "#5A79B8E0",
@@ -74,8 +89,12 @@ COLORS = {
         "background": "#141518",
         "frame": "#2A2D33",
         "frameEdge": "#0B0C0E",
-        "coordOnLight": "#2A2A2A",
+        # dark 棋盘的"浅格"其实是 #646464 的中灰：白字对比度 5.9，黑字只有 3.6，
+        # 所以这里用浅色（T-8 反映浅格上的数字偏暗，就是黑字对比度不够）。
+        "coordOnLight": "#E8E4DC",
         "coordOnDark": "#C8CBD2",
+        "coordOnFrame": "#E8EBF0",
+        "frameBand": "#202329",
         "tray": "#1E2126",
         "lastMove": "#66F5C24A",
         "selected": "#5A6EA8FF",
@@ -97,23 +116,49 @@ def alpha_bbox(im):
     return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
-def fade_edges(im, frac=SHADOW_FADE):
-    """把 alpha 在四边平滑淡到 0，避免裁切产生硬边。"""
-    w, h = im.size
+def contact_shadow(im, anchor_x, anchor_y, pps):
+    """把渲染出来的投影改造成以底座为中心的柔和接触阴影。
+
+    * 以锚点为中心的椭圆径向衰减（中心往右下偏一点，让投影略长）；
+    * 椭圆半径先按画布剩余空间收窄，保证非零区离四边 ≥ SHADOW_EDGE 像素；
+    * 从最浓到 0 的过渡宽度 ≥ SHADOW_FALLOFF 格，不会是几个像素的突变；
+    * alpha < SHADOW_CUT 的像素清零，去掉整张图那层极淡底色。
+    """
     a = np.array(im.getchannel("A")).astype(np.float32) / 255.0
+    h, w = a.shape
 
-    def ramp(n):
-        i = np.minimum(np.arange(n), n - 1 - np.arange(n)).astype(np.float32)
-        t = np.clip(i / max(1.0, n * frac), 0.0, 1.0)
-        return t * t * (3.0 - 2.0 * t)
+    avail_l = (anchor_x - SHADOW_EDGE) / pps
+    avail_r = (w - anchor_x - SHADOW_EDGE) / pps
+    avail_u = (anchor_y - SHADOW_EDGE) / pps
+    avail_d = (h - anchor_y - SHADOW_EDGE) / pps
 
-    a *= np.outer(ramp(h), ramp(w))
+    ox = min(SHADOW_OX, max(0.0, avail_r - 0.10))
+    oy = min(SHADOW_OY, max(0.0, avail_d - 0.10))
+    rx = max(0.08, min(SHADOW_RX, avail_l + ox, avail_r - ox))
+    ry = max(0.08, min(SHADOW_RY, avail_u + oy, avail_d - oy))
+    inner = min(0.35, max(0.0, 1.0 - SHADOW_FALLOFF / ry))
+
+    yy, xx = np.mgrid[0:h, 0:w]
+    dx = (xx - anchor_x) / pps - ox
+    dy = (yy - anchor_y) / pps - oy
+    d = np.sqrt((dx / rx) ** 2 + (dy / ry) ** 2)
+    t = np.clip((1.0 - d) / (1.0 - inner), 0.0, 1.0)
+    a *= t * t * (3.0 - 2.0 * t)
+
+    a *= 255.0
+    a[a < SHADOW_CUT] = 0.0
+    a[:SHADOW_EDGE, :] = 0.0
+    a[-SHADOW_EDGE:, :] = 0.0
+    a[:, :SHADOW_EDGE] = 0.0
+    a[:, -SHADOW_EDGE:] = 0.0
+
     out = im.copy()
-    out.putalpha(Image.fromarray(np.round(a * 255).astype(np.uint8), "L"))
-    return out
+    out.putalpha(Image.fromarray(np.round(a).astype(np.uint8), "L"))
+    return out, dict(rx=rx, ry=ry, ox=ox, oy=oy, inner=inner)
 
 
 def main():
+    shadow_report = {}
     for skin, style in SKINS.items():
         src = os.path.join(CACHE, style)
         with open(os.path.join(src, "pieces", "anchors.json")) as f:
@@ -173,12 +218,15 @@ def main():
                 "heightSquares": round(heights[key], 3),
             }
 
+        pps_out = out_w / width_squares
         for kind in "KQRBNP":
             im = shadows[kind].crop(box).resize((out_w, out_h), Image.LANCZOS)
-            im = fade_edges(im)
+            im, m = contact_shadow(im, anchor_x, anchor_y, pps_out)
             im.save(os.path.join(dst, "pieces", "shadow_%s.webp" % kind),
                     "WEBP", quality=PIECE_QUALITY,
                     alpha_quality=ALPHA_QUALITY, method=6)
+            shadow_report.setdefault(skin, []).append(
+                (kind, im, m))
 
         skin_json = {
             "version": 1,
@@ -207,6 +255,25 @@ def main():
             print("   %s heightSquares %.3f  baseWidthSquares %.3f"
                   % (key, heights[key],
                      meta["pieces"][key]["baseWidthSquares"]))
+
+        print("   阴影：画布 %dx%d，锚点 (%.1f, %.1f)，px/格 %.2f，"
+              "画布中心距边 L%.0f R%.0f T%.0f B%.0f"
+              % (out_w, out_h, anchor_x, anchor_y, pps_out,
+                 anchor_x, out_w - anchor_x, anchor_y, out_h - anchor_y))
+        for kind, im, m in shadow_report[skin]:
+            al = np.array(im.getchannel("A"))
+            ys, xs = np.where(al > 0)
+            if len(xs) == 0:
+                print("   shadow_%s 全透明 !!" % kind)
+                continue
+            dl, dr = xs.min(), out_w - 1 - xs.max()
+            dt, db = ys.min(), out_h - 1 - ys.max()
+            print("   shadow_%s alpha max %3d  非零 bbox (%d,%d)-(%d,%d)  "
+                  "离四边 L%d R%d T%d B%d  px  "
+                  "(椭圆 rx %.2f ry %.2f 偏移 %.2f,%.2f inner %.2f)"
+                  % (kind, al.max(), xs.min(), ys.min(), xs.max(), ys.max(),
+                     dl, dr, dt, db, m["rx"], m["ry"], m["ox"], m["oy"],
+                     m["inner"]))
 
 
 if __name__ == "__main__":

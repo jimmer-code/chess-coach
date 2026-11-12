@@ -667,6 +667,15 @@ def main():
         p = render_compare(outers, os.path.join(args.out, "compare.png"))
         print("对比图 ->", p)
 
+    # wood 和 T-4 原型（art/previews/a）并排，用来确认"就是原型的样子"
+    if args.skins and "wood" in args.skins.split(","):
+        proto = os.path.join(PREVIEWS, "a", "outer.png")
+        wood = os.path.join(args.out, "wood", "outer.png")
+        if os.path.exists(proto) and os.path.exists(wood):
+            p = render_compare([proto, wood],
+                               os.path.join(args.out, "compare-proto.png"))
+            print("原型对比图 ->", p)
+
 
 if __name__ == "__main__":
     main()
