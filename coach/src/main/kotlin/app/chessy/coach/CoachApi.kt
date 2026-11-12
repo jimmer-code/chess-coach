@@ -37,7 +37,8 @@ enum class FactKind {
     /**
      * 牵制：side 的车/象/后，沿线依次是对方的子 A、再后面是对方更贵的子 B（或王）。
      * squares = [牵制者, A, B]；detail = "absolute"（B 是王，A 依规则不能动）或 "relative"。
-     * A 比 B 贵或等价时不算（那叫串击）。
+     * A 比 B 贵或等价时不算（那叫串击）。relative 只在"A 走开后吃 B 划算"时才算：B 比牵制者贵，或 B 没有保护
+     * （例如开局 Bc4 对着 f7 兵和 g8 马，马有车保护、和象等价，不算牵制）。
      */
     PIN,
 
