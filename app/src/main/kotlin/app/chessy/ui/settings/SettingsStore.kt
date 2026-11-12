@@ -23,6 +23,10 @@ data class AppSettings(
     val haptics: Boolean = true,
     val skin: SkinMode = SkinMode.SYSTEM,
     val showCoordinates: Boolean = true,
+    /** 局势条旁边显示 "+1.3" 这类数字（新手默认关）。 */
+    val showEvalNumbers: Boolean = false,
+    /** 允许"为什么？"联网讲解（DeepSeek）；关掉后只用离线模板。 */
+    val allowOnlineExplain: Boolean = true,
 )
 
 /** 新对局页上次的选择（性格每局随机、对玩家不可见，所以不存）。 */
@@ -57,6 +61,8 @@ class SettingsRepository(private val context: Context) {
         val adaptive = booleanPreferencesKey("new_game_adaptive")
         val side = stringPreferencesKey("new_game_side")
         val assist = stringPreferencesKey("new_game_assist")
+        val showEvalNumbers = booleanPreferencesKey("coach_show_numbers")
+        val allowOnlineExplain = booleanPreferencesKey("coach_allow_online")
     }
 
     private val preferences = context.applicationContext.chessyDataStore.data
@@ -68,6 +74,9 @@ class SettingsRepository(private val context: Context) {
             haptics = p[Keys.haptics] ?: true,
             skin = p[Keys.skin]?.let { runCatching { SkinMode.valueOf(it) }.getOrNull() } ?: SkinMode.SYSTEM,
             showCoordinates = p[Keys.coordinates] ?: true,
+            // 旧版本没有这两个键，读到默认值（数字关、联网开）。
+            showEvalNumbers = p[Keys.showEvalNumbers] ?: false,
+            allowOnlineExplain = p[Keys.allowOnlineExplain] ?: true,
         )
     }
 
@@ -84,6 +93,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHaptics(on: Boolean) = update { it[Keys.haptics] = on }
     suspend fun setSkin(mode: SkinMode) = update { it[Keys.skin] = mode.name }
     suspend fun setShowCoordinates(on: Boolean) = update { it[Keys.coordinates] = on }
+    suspend fun setShowEvalNumbers(on: Boolean) = update { it[Keys.showEvalNumbers] = on }
+    suspend fun setAllowOnlineExplain(on: Boolean) = update { it[Keys.allowOnlineExplain] = on }
 
     suspend fun setNewGamePrefs(prefs: NewGamePrefs) = update {
         it[Keys.elo] = prefs.opponentElo

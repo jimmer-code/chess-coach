@@ -3,8 +3,12 @@ package app.chessy.ui
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.chessy.core.Color as ChessColor
@@ -15,16 +19,22 @@ import app.chessy.core.Move
 import app.chessy.core.PieceType
 import app.chessy.core.Position
 import app.chessy.game.AssistLevel
+import app.chessy.game.CoachUiState
 import app.chessy.game.GameController
 import app.chessy.game.GameEvent
 import app.chessy.game.GameUiState
+import app.chessy.game.HintView
 import app.chessy.game.MoveRecord
 import app.chessy.game.NewGameConfig
 import app.chessy.game.OpponentProfile
 import app.chessy.game.Phase
 import app.chessy.game.PlayerRating
+import app.chessy.game.RuleCard
+import app.chessy.game.RuleKind
 import app.chessy.game.SavedGameSummary
 import app.chessy.game.SideChoice
+import app.chessy.game.WhySource
+import app.chessy.game.WhyView
 import app.chessy.ui.settings.NewGamePrefs
 import app.chessy.ui.settings.SettingsRepository
 import app.chessy.ui.settings.SkinMode
@@ -169,21 +179,169 @@ class ScreenshotHarness {
         ScriptedController()
     }
 
+
+    // ---------- M2 教练层 ----------
+
+    @Test(timeout = 120_000)
+    fun coachMidgame_light() = capture(
+        "coach_midgame_light", Routes.GAME, coach = coachSampleGame(italianGame()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachMidgame_dark() = capture(
+        "coach_midgame_dark", Routes.GAME, coach = coachSampleGame(italianGame()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachHint2_light() = capture(
+        "coach_hint2_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView(2, "看看这几个子，哪一个能挡住将军？", canGoDeeper = true)),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachHint2_dark() = capture(
+        "coach_hint2_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView(2, "看看这几个子，哪一个能挡住将军？", canGoDeeper = true)),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachHint3_light() = capture(
+        "coach_hint3_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView(3, "可以走 Qe2：用后挡住将军，顺便和它换后。", canGoDeeper = false)),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachHint3_dark() = capture(
+        "coach_hint3_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView(3, "可以走 Qe2：用后挡住将军，顺便和它换后。", canGoDeeper = false)),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachWhy_light() = capture(
+        "coach_why_light", Routes.GAME, coach = coachSampleGame(italianGame(), why = sampleWhy()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachWhy_dark() = capture(
+        "coach_why_dark", Routes.GAME, coach = coachSampleGame(italianGame(), why = sampleWhy()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachOpening_light() = capture(
+        "coach_opening_light", Routes.GAME, coach = coachSampleGame(italianGame()), actions = ::openOpeningPanel,
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachOpening_dark() = capture(
+        "coach_opening_dark", Routes.GAME, coach = coachSampleGame(italianGame()), actions = ::openOpeningPanel,
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachRule_light() = capture(
+        "coach_rule_light", Routes.GAME, coach = coachSampleGame(italianGame(), ruleCard = sampleRuleCard()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachRule_dark() = capture(
+        "coach_rule_dark", Routes.GAME, coach = coachSampleGame(italianGame(), ruleCard = sampleRuleCard()),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
     // ---------- 渲染 + 截图 ----------
 
-    private fun capture(name: String, route: String = Routes.HOME, setup: (SettingsRepository) -> GameController) {
+    private fun capture(
+        name: String,
+        route: String = Routes.HOME,
+        coach: CoachUiState? = null,
+        actions: (ComposeTestRule) -> Unit = {},
+        setup: (SettingsRepository) -> GameController,
+    ) {
         val repo = SettingsRepository(context)
         val controller = setup(repo)
-        compose.setContent { ChessyUi(controller = controller, settings = repo, startRoute = route) }
+        // 永远传一个测试教练，避免走到 AppGraph 里真实的引擎 / 数据库。
+        val coachController = TestCoachController(coach ?: CoachUiState())
+        compose.setContent {
+            ChessyUi(
+                controller = controller,
+                settings = repo,
+                startRoute = route,
+                coach = coachController,
+            )
+        }
         compose.waitForIdle()
         // 让 DataStore 的皮肤 / 新对局偏好先落地，再等一帧稳定
         Thread.sleep(900)
+        compose.waitForIdle()
+        actions(compose)
+        compose.waitForIdle()
+        Thread.sleep(450)
         compose.waitForIdle()
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         val file = File(context.filesDir, "${name}_$suffix.png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("SHOT ${file.absolutePath} ${bitmap.width}x${bitmap.height}")
+        // 顺便把棋盘的实际像素尺寸打出来，验收时核对“教练没有挤小棋盘”。
+        val boards = compose.onAllNodesWithTag("board").fetchSemanticsNodes()
+        if (boards.isNotEmpty()) {
+            println("BOARD ${name}_$suffix ${boards.first().size.width}x${boards.first().size.height}")
+        }
     }
+
+    /** 外屏点顶栏开局条，内屏点右侧面板的开局卡片。 */
+    private fun openOpeningPanel(rule: ComposeTestRule) {
+        val wide = rule.onAllNodesWithTag("opening_card").fetchSemanticsNodes().isNotEmpty()
+        rule.onNodeWithTag(if (wide) "opening_card" else "opening_title").performClick()
+    }
+
+    private fun sampleWhy() = WhyView(
+        ply = 11,
+        question = "为什么它的后走到 e4 将军？",
+        loading = false,
+        text = "它把后放到中心，一是将军逼你挡，二是顺手吃掉 e4 的兵。你挡将以后，它多半会退后，" +
+            "所以先别急着追，先把王前的兵保住。",
+        source = WhySource.ONLINE,
+    )
+
+    private fun sampleRuleCard() = RuleCard(
+        RuleKind.EN_PASSANT,
+        "吃过路兵",
+        "对方的兵一次走两格、正好停在你的兵旁边时，你可以像它只走了一格那样斜着吃掉它，只能在下一步马上吃。",
+    )
 
     /** 深色 / 浅色皮肤先写进 DataStore，首帧之后就会切过来。 */
     private fun SettingsRepository.applyTheme(mode: SkinMode) = runBlocking {

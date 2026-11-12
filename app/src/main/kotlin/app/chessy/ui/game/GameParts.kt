@@ -16,12 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.chessy.core.Color as ChessColor
+import app.chessy.game.EvalView
 import app.chessy.game.GameUiState
 import app.chessy.game.MoveRecord
+import app.chessy.game.MoveVerdict
 import app.chessy.game.Phase
 import app.chessy.ui.common.CapturedPieces
 import app.chessy.ui.common.ChessyIconButton
@@ -56,60 +56,10 @@ import app.chessy.ui.common.MaterialDiff
 import app.chessy.ui.common.PillButton
 import app.chessy.ui.common.PlayerAvatar
 import app.chessy.ui.common.ThinkingDots
-import app.chessy.ui.openings.OpeningUi
 import app.chessy.ui.theme.MonoNumberStyle
 import app.chessy.ui.theme.chessyPalette
 
-/** 顶栏里的开局名。点一下弹出英文名和 ECO；还没识别到时显示"开局"。 */
-@Composable
-fun OpeningTitle(opening: OpeningUi?, modifier: Modifier = Modifier) {
-    val p = chessyPalette()
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = opening != null) { expanded = true }
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                opening?.nameZh ?: "开局",
-                color = p.textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (opening != null) {
-                Spacer(Modifier.width(2.dp))
-                Icon(
-                    Icons.Filled.KeyboardArrowDown,
-                    contentDescription = "开局详情",
-                    Modifier.size(15.dp),
-                    tint = p.textTertiary,
-                )
-            }
-        }
-        if (opening != null) {
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                containerColor = p.raised,
-            ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text(opening.nameZh, color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(3.dp))
-                    Text("${opening.eco} · ${opening.nameEn}", color = p.textSecondary, fontSize = 12.sp)
-                    Spacer(Modifier.height(3.dp))
-                    Text("第 ${opening.ply / 2 + 1} 回合起", color = p.textTertiary, fontSize = 11.sp)
-                }
-            }
-        }
-    }
-}
-
-/** 更多菜单：翻转棋盘、新对局、导出 PGN、设置。 */
+/** 更多菜单：翻转棋盘、新对局、提和、导出 PGN、设置。提和从底部按钮行挪到这里。 */
 @Composable
 fun GameOverflowMenu(
     expanded: Boolean,
@@ -118,6 +68,8 @@ fun GameOverflowMenu(
     onNewGame: () -> Unit,
     onPgn: () -> Unit,
     onSettings: () -> Unit,
+    onDraw: (() -> Unit)? = null,
+    drawPending: Boolean = false,
 ) {
     val p = chessyPalette()
     DropdownMenu(
@@ -136,6 +88,14 @@ fun GameOverflowMenu(
             onClick = { onDismiss(); onNewGame() },
             leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = p.textSecondary) },
         )
+        if (onDraw != null) {
+            DropdownMenuItem(
+                text = { Text(if (drawPending) "已提和" else "提和", fontSize = 14.sp) },
+                onClick = { onDismiss(); onDraw() },
+                enabled = !drawPending,
+                leadingIcon = { Icon(Icons.Filled.Handshake, null, Modifier.size(18.dp), tint = p.textSecondary) },
+            )
+        }
         DropdownMenuItem(
             text = { Text("导出 PGN", fontSize = 14.sp) },
             onClick = { onDismiss(); onPgn() },
@@ -198,9 +158,9 @@ fun OpponentBar(state: GameUiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** 你这一侧：你吃掉的子 + 子力差。 */
+/** 你这一侧：你吃掉的子 + 子力差；右侧是局势条那行字（人方视角）。 */
 @Composable
-fun MyBar(state: GameUiState, modifier: Modifier = Modifier) {
+fun MyBar(state: GameUiState, modifier: Modifier = Modifier, eval: EvalView? = null) {
     val p = chessyPalette()
     val youAreWhite = state.humanColor == ChessColor.WHITE
     val trophies = if (youAreWhite) state.capturedByWhite else state.capturedByBlack
@@ -214,57 +174,19 @@ fun MyBar(state: GameUiState, modifier: Modifier = Modifier) {
         CapturedPieces(trophies, white = !youAreWhite, fontSize = 12.sp)
         Spacer(Modifier.width(5.dp))
         MaterialDiff(diff)
+        Spacer(Modifier.weight(1f))
+        EvalWords(eval)
     }
 }
 
-/** 教练气泡（M2 的位置）。现在只报状态：轮到谁、对手在想、对手刚走的着法、将军。 */
-@Composable
-fun CoachBubble(state: GameUiState, modifier: Modifier = Modifier, maxLines: Int = 1) {
-    val p = chessyPalette()
-    Surface(
-        color = p.surface,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.fillMaxWidth().border(1.dp, p.hairline, RoundedCornerShape(12.dp)),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(p.accent))
-            Spacer(Modifier.width(9.dp))
-            Text(
-                coachLine(state),
-                color = p.textPrimary,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-fun coachLine(state: GameUiState): String {
-    val opponent = state.opponent.name
-    if (state.phase == Phase.GAME_OVER) {
-        val title = resultTitle(state.result, state.humanColor, opponent)
-        val reason = endReasonText(state.endReason)
-        return if (reason.isEmpty()) title else "$title · $reason"
-    }
-    if (state.checkSquare != null) return "你被将军了！"
-    if (state.phase == Phase.OPPONENT_THINKING) return "${opponent}在想…"
-    if (state.phase == Phase.LOADING) return "准备中…"
-    val last = state.moves.lastOrNull() ?: return "轮到你了"
-    return if (last.byHuman) "你：${translateSan(last.san)}" else "$opponent：${translateSan(last.san)}"
-}
-
-/** 底部按钮行。对局结束后换成"再来一局 / 分享"。 */
+/** 底部按钮行。对局结束后换成"再来一局 / 分享"；提和在右上角更多菜单里。 */
 @Composable
 fun GameActionRow(
     state: GameUiState,
-    drawPending: Boolean,
+    hintVisible: Boolean,
+    hintEnabled: Boolean,
     onUndo: () -> Unit,
-    onDraw: () -> Unit,
+    onHint: () -> Unit,
     onResign: () -> Unit,
     onRematch: () -> Unit,
     onShare: () -> Unit,
@@ -297,13 +219,16 @@ fun GameActionRow(
                 height = 46.dp,
             )
         } else {
-            PillButton(
-                text = if (drawPending) "已提和" else "提和",
-                onClick = onDraw,
-                modifier = Modifier.weight(1f).testTag("btn_draw"),
-                enabled = !drawPending,
-                height = 46.dp,
-            )
+            if (hintVisible) {
+                PillButton(
+                    text = "提示",
+                    onClick = onHint,
+                    modifier = Modifier.weight(1f).testTag("btn_hint"),
+                    enabled = hintEnabled,
+                    height = 46.dp,
+                    leadingIcon = Icons.Filled.Lightbulb,
+                )
+            }
             PillButton(
                 text = "认输",
                 onClick = onResign,
@@ -314,57 +239,18 @@ fun GameActionRow(
     }
 }
 
-/** 宽屏右侧的开局卡片。 */
+/**
+ * 着法列表：两列"1. e4 e5"，当前步高亮，新的一步自动滚到底。
+ * 人方每一步后面跟判语记号，点一步看"为什么？"。
+ */
 @Composable
-fun OpeningCard(opening: OpeningUi?, modifier: Modifier = Modifier) {
-    val p = chessyPalette()
-    var expanded by remember { mutableStateOf(false) }
-    Surface(
-        color = p.surface,
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .border(1.dp, p.hairline, RoundedCornerShape(14.dp))
-            .clickable(enabled = opening != null) { expanded = !expanded },
-    ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("开局", color = p.textTertiary, fontSize = 10.sp, letterSpacing = 0.6.sp)
-                Spacer(Modifier.weight(1f))
-                if (opening != null) {
-                    Icon(
-                        if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                        contentDescription = if (expanded) "收起" else "展开",
-                        Modifier.size(18.dp),
-                        tint = p.textTertiary,
-                    )
-                }
-            }
-            Spacer(Modifier.height(2.dp))
-            Text(
-                opening?.nameZh ?: "开局",
-                color = p.textPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (expanded && opening != null) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    "${opening.eco} · ${opening.nameEn}",
-                    color = p.textSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 2,
-                )
-            }
-        }
-    }
-}
-
-/** 着法列表：两列"1. e4 e5"，当前步高亮，新的一步自动滚到底。 */
-@Composable
-fun MoveList(moves: List<MoveRecord>, modifier: Modifier = Modifier) {
+fun MoveList(
+    moves: List<MoveRecord>,
+    verdicts: Map<Int, MoveVerdict> = emptyMap(),
+    coachEnabled: Boolean = false,
+    onAskWhy: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val p = chessyPalette()
     val listState = rememberLazyListState()
     val rows = (moves.size + 1) / 2
@@ -389,8 +275,13 @@ fun MoveList(moves: List<MoveRecord>, modifier: Modifier = Modifier) {
                 number = row + 1,
                 white = moves.getOrNull(whiteIndex),
                 black = moves.getOrNull(blackIndex),
+                whiteIndex = whiteIndex,
+                blackIndex = blackIndex,
                 whiteHighlight = whiteIndex == moves.lastIndex,
                 blackHighlight = blackIndex == moves.lastIndex,
+                verdicts = verdicts,
+                coachEnabled = coachEnabled,
+                onAskWhy = onAskWhy,
             )
         }
     }
@@ -401,8 +292,13 @@ private fun MoveRow(
     number: Int,
     white: MoveRecord?,
     black: MoveRecord?,
+    whiteIndex: Int,
+    blackIndex: Int,
     whiteHighlight: Boolean,
     blackHighlight: Boolean,
+    verdicts: Map<Int, MoveVerdict>,
+    coachEnabled: Boolean,
+    onAskWhy: (Int) -> Unit,
 ) {
     val p = chessyPalette()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -412,27 +308,70 @@ private fun MoveRow(
             color = p.textTertiary,
             style = MonoNumberStyle,
         )
-        MoveCell(white?.san, highlight = whiteHighlight, Modifier.weight(1f))
-        MoveCell(black?.san, highlight = blackHighlight, Modifier.weight(1f))
+        MoveCell(
+            san = white?.san,
+            ply = whiteIndex,
+            verdict = verdicts[whiteIndex],
+            highlight = whiteHighlight,
+            coachEnabled = coachEnabled && white != null,
+            onAskWhy = onAskWhy,
+            modifier = Modifier.weight(1f),
+        )
+        MoveCell(
+            san = black?.san,
+            ply = blackIndex,
+            verdict = verdicts[blackIndex],
+            highlight = blackHighlight,
+            coachEnabled = coachEnabled && black != null,
+            onAskWhy = onAskWhy,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
 @Composable
-private fun MoveCell(san: String?, highlight: Boolean, modifier: Modifier) {
+private fun MoveCell(
+    san: String?,
+    ply: Int,
+    verdict: MoveVerdict?,
+    highlight: Boolean,
+    coachEnabled: Boolean,
+    onAskWhy: (Int) -> Unit,
+    modifier: Modifier,
+) {
     val p = chessyPalette()
     Box(
         modifier
             .padding(end = 6.dp)
             .clip(RoundedCornerShape(5.dp))
             .background(if (highlight) p.accentSoft else Color.Transparent)
+            .then(
+                if (coachEnabled) {
+                    Modifier.clickable { onAskWhy(ply) }.testTag("move_$ply")
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 6.dp, vertical = 3.dp),
     ) {
-        Text(
-            san ?: "",
-            color = if (highlight) p.accent else p.textPrimary,
-            fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
-            style = MonoNumberStyle.copy(fontSize = 12.sp),
-            maxLines = 1,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                san ?: "",
+                color = if (highlight) p.accent else p.textPrimary,
+                fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
+                style = MonoNumberStyle.copy(fontSize = 12.sp),
+                maxLines = 1,
+            )
+            if (verdict != null) {
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    verdictMark(verdict),
+                    color = verdictColor(verdict),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
