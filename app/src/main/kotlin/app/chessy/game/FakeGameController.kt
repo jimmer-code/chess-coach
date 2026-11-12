@@ -122,7 +122,7 @@ class FakeGameController(
             moves = records.toList(), lastMove = game.moves.lastOrNull()?.uci(),
             checkSquare = if (p.isCheck()) p.kingSquare(p.sideToMove).name else null,
             legalMoves = legal,
-            opponent = OpponentProfile(config.personality.personaName, config.opponentElo, config.personality, "${config.opponentElo} 分 · ${config.personality.tagline}（随机走）"),
+            opponent = OpponentProfile("测试员", config.opponentElo, "${config.opponentElo} 分 · ${eloLevelName(config.opponentElo)}（随机走）"),
             result = game.result, endReason = if (over) game.endReason else EndReason.NONE,
             capturedByWhite = byWhite, capturedByBlack = byBlack,
             materialDiff = byWhite.sumOf(::value) - byBlack.sumOf(::value),

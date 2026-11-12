@@ -13,24 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
  * 局面用 FEN，着法用 UCI，格子用 "e4" 这样的名字（与 _common.md 一致）。
  */
 
-/** 电脑性格（PLAN 3.2）。名字和介绍界面、实现共用，见下面三个扩展属性。 */
-enum class Personality { BALANCED, AGGRESSIVE, SOLID }
-
-/** 对手名字：均衡"小衡"、进攻"阿进"、稳健"阿稳"。 */
-val Personality.personaName: String
-    get() = when (this) { Personality.BALANCED -> "小衡"; Personality.AGGRESSIVE -> "阿进"; Personality.SOLID -> "阿稳" }
-
-/** 短标签，用在副标题里，例如 "1000 分 · 爱进攻"。 */
-val Personality.tagline: String
-    get() = when (this) { Personality.BALANCED -> "攻守均衡"; Personality.AGGRESSIVE -> "爱进攻"; Personality.SOLID -> "很稳健" }
-
-/** 一句话介绍，新对局页选性格时显示。 */
-val Personality.blurb: String
-    get() = when (this) {
-        Personality.BALANCED -> "像普通棋友一样下，不偏攻也不偏守。"
-        Personality.AGGRESSIVE -> "喜欢 1.e4、弃兵和直接攻王，常给你出难题。"
-        Personality.SOLID -> "喜欢 1.d4、伦敦体系和卡罗-康，先求稳再找机会。"
-    }
+/*
+ * 电脑性格（PLAN 3.2 / ⑦）由实现每局随机决定，对界面完全不可见（Jimmy 2026-11-12：不要让我知道对方的性格）。
+ * 所以这里没有 Personality：界面拿不到、也不能显示性格；对手名字从和性格无关的名字池里随机取。
+ */
 
 /** 玩家等级分估计（自适应难度用）。初始 800 分、0 局。 */
 data class PlayerRating(val rating: Int = 800, val games: Int = 0)
@@ -42,19 +28,32 @@ enum class SideChoice { WHITE, BLACK, RANDOM }
 enum class AssistLevel { FULL, MODERATE, OFF }
 
 data class NewGameConfig(
-    /** 800..2200，步长 100。adaptive=true 时忽略，由实现按用户等级分估计决定。 */
+    /** 800..2200，步长 100（难度档位见 [eloLevelName]）。adaptive=true 时忽略，由实现按用户等级分估计决定。 */
     val opponentElo: Int = 1000,
     val adaptive: Boolean = false,
-    val personality: Personality = Personality.BALANCED,
     val side: SideChoice = SideChoice.WHITE,
     val assist: AssistLevel = AssistLevel.FULL,
 )
 
-/** 对手资料。name 例如 "阿进"，subtitle 例如 "1000 分 · 爱进攻"。avatar 是 assets 里的图片键，可为空。 */
+/** 等级分对应的难度档位名（新对局页、对手副标题共用）。 */
+fun eloLevelName(elo: Int): String = when {
+    elo < 900 -> "入门"
+    elo < 1100 -> "新手"
+    elo < 1300 -> "初级"
+    elo < 1500 -> "中级"
+    elo < 1700 -> "中高级"
+    elo < 1900 -> "高级"
+    elo < 2100 -> "专家"
+    else -> "大师"
+}
+
+/**
+ * 对手资料。name 从和性格无关的名字池随机取（例如 "老周"），subtitle 例如 "1200 分 · 初级"，
+ * 自适应时 "1200 分 · 自适应"。不得包含任何性格信息。avatar 是 assets 里的图片键，可为空。
+ */
 data class OpponentProfile(
     val name: String,
     val elo: Int,
-    val personality: Personality,
     val subtitle: String,
     val avatar: String? = null,
 )
