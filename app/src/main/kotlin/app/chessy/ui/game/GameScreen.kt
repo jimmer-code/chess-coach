@@ -319,7 +319,7 @@ private fun CompactGame(
             val side = minOf(maxWidth, maxHeight)
             ChessBoard(
                 fen = state.fen,
-                modifier = Modifier.size(side),
+                modifier = Modifier.size(side).testTag("board"),
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
                 lastMove = state.lastMove,
@@ -381,7 +381,7 @@ private fun WideGame(
             val side = minOf(maxWidth, maxHeight)
             ChessBoard(
                 fen = state.fen,
-                modifier = Modifier.size(side),
+                modifier = Modifier.size(side).testTag("board"),
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
                 lastMove = state.lastMove,
@@ -486,7 +486,7 @@ private fun GameEndCard(
                         Text(title, color = p.textPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "$reason · 共 ${state.moves.size} 步",
+                            "$reason · 共 ${(state.moves.size + 1) / 2} 回合",
                             color = p.textSecondary,
                             fontSize = 12.sp,
                         )
