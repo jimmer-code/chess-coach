@@ -7,102 +7,104 @@
   },
   "sprite": {
     "width": 384,
-    "height": 486,
-    "widthSquares": 1.2162,
-    "anchorYInSquare": 0.62
+    "height": 630,
+    "widthSquares": 1.2608,
+    "anchorYInSquare": 0.54
   },
   "pieces": {
     "wK": {
       "file": "pieces/wK.webp",
       "shadow": "pieces/shadow_K.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.186
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.623
     },
     "wQ": {
       "file": "pieces/wQ.webp",
       "shadow": "pieces/shadow_Q.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.183
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.532
     },
     "wR": {
       "file": "pieces/wR.webp",
       "shadow": "pieces/shadow_R.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.019
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.198
     },
     "wB": {
       "file": "pieces/wB.webp",
       "shadow": "pieces/shadow_B.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.046
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.436
     },
     "wN": {
       "file": "pieces/wN.webp",
       "shadow": "pieces/shadow_N.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.137
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.404
     },
     "wP": {
       "file": "pieces/wP.webp",
       "shadow": "pieces/shadow_P.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 0.753
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 0.946
     },
     "bK": {
       "file": "pieces/bK.webp",
       "shadow": "pieces/shadow_K.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.183
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.623
     },
     "bQ": {
       "file": "pieces/bQ.webp",
       "shadow": "pieces/shadow_Q.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.178
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.529
     },
     "bR": {
       "file": "pieces/bR.webp",
       "shadow": "pieces/shadow_R.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.019
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.202
     },
     "bB": {
       "file": "pieces/bB.webp",
       "shadow": "pieces/shadow_B.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.052
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.442
     },
     "bN": {
       "file": "pieces/bN.webp",
       "shadow": "pieces/shadow_N.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 1.137
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 1.404
     },
     "bP": {
       "file": "pieces/bP.webp",
       "shadow": "pieces/shadow_P.webp",
-      "anchorX": 170.38,
-      "anchorY": 304.18,
-      "heightSquares": 0.753
+      "anchorX": 192.0,
+      "anchorY": 460.89,
+      "heightSquares": 0.946
     }
   },
   "colors": {
     "background": "#141518",
     "frame": "#2A2D33",
     "frameEdge": "#0B0C0E",
-    "coordOnLight": "#2A2A2A",
+    "coordOnLight": "#E8E4DC",
     "coordOnDark": "#C8CBD2",
+    "coordOnFrame": "#E8EBF0",
+    "frameBand": "#202329",
     "tray": "#1E2126",
     "lastMove": "#66F5C24A",
     "selected": "#5A6EA8FF",

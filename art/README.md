@@ -79,12 +79,12 @@ python3 art/compose.py --skins wood,dark   # -> art/previews/{wood,dark}/
 |---|---|
 | 下载素材（首次，约 70MB） | 约 1 分半（已有就跳过） |
 | 棋盘 2048×2048（160 spp） | 30 秒左右 |
-| 12 个棋子 + 12 张阴影（512×800，192 spp） | 5-6 分钟（shadow catcher 占大头） |
-| 单个方向 | A 6 分 35 秒 / C 6 分 08 秒 |
+| 12 个棋子 + 12 张阴影（512×800，192 spp） | 约 2 分钟（shadow catcher 占大头） |
+| 单个方向（含棋盘以外全部重渲） | 约 2～3 分钟 |
 | `python3 art/export_app.py` | 约 1 分钟（WebP 编码） |
 | `python3 art/make_sfx.py` | 约 5 秒（首次下载 Kenney 包再 +20 秒） |
 | `python3 art/compose.py --skins wood,dark` | 约 6 秒 |
-| `bash art/build.sh` 全流程 | **见下面"实测"一节** |
+| `bash art/build.sh` 全流程 | **6 分 39 秒**（Metal kernel 已缓存） |
 
 第一次跑的时候 Blender 要现场编译 Metal kernel，会在第一步多花两三分钟，之后
 有缓存就快。想快一点可以把 `SAMPLES_BOARD` / `SAMPLES_PIECE` 调低。
@@ -104,7 +104,7 @@ pieces/anchors.json       每张图的底座锚点 + 建议绘制宽度
 
 ```
 board.webp                     2048×2048 有损 WebP q90
-pieces/{w,b}{K,Q,R,B,N,P}.webp 12 张，384×486，带 alpha 的 WebP q92
+pieces/{w,b}{K,Q,R,B,N,P}.webp 12 张，384×630，带 alpha 的 WebP q92
 pieces/shadow_{K,Q,R,B,N,P}.webp 6 张，同画布同对齐
 skin.json                      见下面「App 素材约定」
 ```
@@ -122,15 +122,19 @@ a|b|c/                            T-4 的历史样张，保留不删
 ## 渲染约定
 
 棋盘俯视，棋子立着画，所以**棋子和棋盘不是同一个投影**：棋盘是正交俯视，
-棋子是 **60.5° 仰角**透视（T-4 时是 35°，那时王画到棋盘上有 1.64 格高、后排挡
-前排；抬高相机后王降到 1.19 格，底座大小不变）。App 侧只看 `skin.json`。
+棋子是 **35° 仰角**透视。这个角度和焦距、相机距离、取景框都跟 T-4 的
+`art/previews/a/`（用户选定的原型"真棋子立在桌上"的样子）完全一致：王约 1.62
+格高，后排会挡住前一格。App 侧只看 `skin.json`。
 
 * **board.png**：正交俯视，8×8 正好铺满整张图，格子边界落在 `k/8 × 2048`
   像素上（pixel 0、256、512 … 2048）。不带边框和坐标，坐标以后 App 自己画。
   格与格之间有约 1 像素的缝，缝下面是一层暗色（方向 C 是黄铜色）底板。
 * **pieces/xx.png**：12 张图**共用同一个相机和同一个取景框**，所以只要按同一个
-  宽度绘制，棋子之间的大小比例就是真实比例。框宽 1.32 格、相机距离 14 格、
-  焦距 381.8mm（长焦小透视），仰角 60.5°。
+  宽度绘制，棋子之间的大小比例就是真实比例。框宽 1.55 格、相机距离 14 格、
+  焦距 325.2mm（长焦小透视），仰角 35°。
+  渲染画布是 512×800（T-4 是 512×680），多出来的高度只是为了在底座下面留出
+  接触阴影的空间；水平取景、焦距、相机距离、瞄准点都没变，反算出来的
+  `pxPerSquare` 和 `drawWidthSquares` 和 T-4 一模一样（320.43 / 1.5979）。
 * **anchors.json**：
 
   | 字段 | 含义 |
@@ -147,8 +151,11 @@ a|b|c/                            T-4 的历史样张，保留不删
   一样，差约 3%，按这个数画才是精确的 1:1）。
 
 * **shadow_xx.png**：同一个相机、同一个框，画的时候和棋子用同一个位置和缩放，
-  先画阴影再画棋子。想要"拿起来阴影变大变淡"就整体缩放 + 调 alpha。阴影已经
-  按"半透明黑"处理过：最深处 alpha ≈ 0.7，边缘做过模糊。
+  先画阴影再画棋子。想要"拿起来阴影变大变淡"就整体缩放 + 调 alpha。
+  导出时会把它改造成**接触阴影**（`export_app.py` 的 `contact_shadow()`）：
+  以底座锚点为中心的椭圆径向衰减（中心往右下偏一点，投影比接触阴影略长），
+  半径 0.50×0.40 格，从最浓到 0 的过渡 0.27 格；非零区离画布四边至少 40 像素，
+  alpha < 6 的像素一律清零。所以它叠在棋盘外的浅色背景上不会露出方块或灰框。
 
 * **行序**：合成时按 rank 8 → rank 1（远 → 近）画，同一排从左到右。这样后排
   的高子（比如 h8 的车）视觉上会压到前一格，而前排的棋子又能正常挡住它。
@@ -181,13 +188,13 @@ skin.json
   "skin": "wood",
   "board": { "file": "board.webp", "size": 2048 },
   "sprite": {
-    "width": 384, "height": 486,
-    "widthSquares": 1.2162,
-    "anchorYInSquare": 0.62
+    "width": 384, "height": 630,
+    "widthSquares": 1.2608,
+    "anchorYInSquare": 0.54
   },
   "pieces": {
     "wK": { "file": "pieces/wK.webp", "shadow": "pieces/shadow_K.webp",
-            "anchorX": 170.4, "anchorY": 304.2, "heightSquares": 1.186 }
+            "anchorX": 192.0, "anchorY": 460.9, "heightSquares": 1.623 }
   },
   "colors": {
     "background": "#F4EFE6",
@@ -195,6 +202,8 @@ skin.json
     "frameEdge": "#3E2C1D",
     "coordOnLight": "#7A6248",
     "coordOnDark": "#EFE3CE",
+    "coordOnFrame": "#F4EAD6",
+    "frameBand": "#5B4129",
     "tray": "#5A4430",
     "lastMove": "#66F5C24A",
     "selected": "#5A79B8E0",
@@ -220,22 +229,37 @@ skin.json
   最高点，单位格宽），用来自查和给棋盘组件算拿起时的上浮量。
 * `colors`：和这套皮肤协调的颜色，棋盘组件画框、坐标、教学标记时用。
   `background` 是棋盘外的界面底色，`frame` / `frameEdge` 是棋盘边框，`tray`
-  是被吃子托盘。教学标记是"教练用半透明马克笔在棋盘上画"的感觉：`threat` 红、
-  `chance` 金、`hint` 蓝绿、`neutral` 灰；`lastMove` 上一步起止格、`selected`
-  选中格、`check` 被将军的王格、`legalDot` 合法落点小点。要在这套棋盘的深浅
-  两种格子上都看得清，又不刺眼。
+  是被吃子托盘。
+  `coordOnFrame` / `frameBand` 是**画在棋盘外框上**的坐标字色和那条外框带的底色
+  （T-8 改：坐标从格子里挪到外框上，一眼读出 a～h、1～8）；`coordOnLight` /
+  `coordOnDark` 仍然保留，给需要把坐标画在格子里的场景用。
+  教学标记是"教练用半透明马克笔在棋盘上画"的感觉：`threat` 红、`chance` 金、
+  `hint` 蓝绿、`neutral` 灰；`lastMove` 上一步起止格、`selected` 选中格、
+  `check` 被将军的王格、`legalDot` 合法落点小点。要在这套棋盘的深浅两种格子上
+  都看得清，又不刺眼。
+  注意 `coordOnLight` 指的是"画在浅格上的颜色"，不一定就是深色：dark 皮肤的
+  "浅格"其实是 #656565 的中灰，白字对比度 4.6 比黑字 3.6 好，所以 dark 的
+  `coordOnLight` 是浅色的。
 * 颜色都是 `#AARRGGBB`（教学标记）或 `#RRGGBB`（实色）。
-* 体积：每套皮肤 ≤ 3 MB（实测 wood 0.40 MB / dark 0.39 MB），两套加音效
-  合计 0.92 MB。
+* 体积：每套皮肤 ≤ 3 MB（实测 wood 0.38 MB / dark 0.39 MB），两套加音效
+  合计 0.90 MB。
+
+坐标色的实测对比度（背景分别是导出的 board.webp 上浅格/深格的平均色，
+外框那两项按 `frameBand` 算）：
+
+| | 浅格 | 深格 | 外框 |
+|---|---|---|---|
+| wood | 4.27 | 3.67 | **7.88** |
+| dark | 4.56 | 9.63 | **13.17** |
 
 当前数值（`export_app.py` 从渲染图实测，不是写死的）：
 
 | | wood | dark |
 |---|---|---|
-| 画布 | 384×486 | 384×486 |
-| `widthSquares` | 1.2162 | 1.2162 |
-| `anchorYInSquare` | 0.62 | 0.62 |
-| 王 / 后 / 兵 `heightSquares` | 1.186 / 1.183 / 0.753 | 1.183 / 1.178 / 0.753 |
+| 画布 | 384×630 | 384×630 |
+| `widthSquares` | 1.2608 | 1.2608 |
+| `anchorYInSquare` | 0.54 | 0.54 |
+| 王 / 后 / 兵 `heightSquares` | 1.623 / 1.532 / 0.946 | 1.623 / 1.529 / 0.946 |
 
 ## 两套皮肤（+ 归档的方向 B）
 
@@ -279,15 +303,18 @@ STYLES["a"] = {
   自带贴图（方向 A）；否则用 `color` + `rough` + `coat` + `nor_tex`。
 * 灯：`loc`（格为单位）、`size`、`power`（瓦）、`color`。棋子那组灯决定了阴影
   往哪边倒，改的时候注意三盏灯别互相打架。
-* 相机/取景框：文件顶部 `PX_W/PX_H`（512×800）、`FRAME_W`（1.32）、
-  `CAM_ELEV`（60.5°）、`CAM_DIST`（14）、`BASE_Y_FRAC`（0.74）。抬高 `CAM_ELEV`
-  棋子变矮、变"俯视"；改了以后 `anchors.json` 和导出结果都会自动跟着变，
-  App 不用改代码。
+* 相机/取景框：文件顶部 `PX_W/PX_H`（512×800）、`FRAME_W`（1.55）、
+  `CAM_ELEV`（35°）、`CAM_DIST`（14）、`BASE_Y_FRAC`（0.755）。
+  这一组就是 T-4 原型的取景（换 PX_H 是为了在底座下面给阴影留空间，
+  `BASE_Y_FRAC` 相应调到让瞄准点仍是 0.754 格，见文件里的注释）。抬高
+  `CAM_ELEV` 棋子会变矮、变"俯视"；改了以后 `anchors.json` 和导出结果都会
+  自动跟着变，App 不用改代码。
 * 阴影深浅：`SHADOW_STRENGTH`（最深处 alpha）、`SHADOW_GAMMA`、`SHADOW_BLUR`。
 * 采样数：`SAMPLES_BOARD` / `SAMPLES_PIECE`。调低一半大约快一倍。
 
 * 导出参数在 `export_app.py` 顶部：`SPRITE_W`（384）、`MARGIN`（裁切余量，
-  单位格）、`ANCHOR_Y_IN_SQUARE`（0.62）、`PIECE_QUALITY` / `BOARD_QUALITY`、
+  单位格）、`ANCHOR_Y_IN_SQUARE`（0.54）、`SHADOW_*`（接触阴影的椭圆半径、
+  偏移、过渡宽度、离边最小像素）、`PIECE_QUALITY` / `BOARD_QUALITY`、
   `COLORS`（两套皮肤的颜色，改配色只改这里）。
 * 音效在 `make_sfx.py` 的 `SFX` 表里：每项是 `[(源文件, 起始秒, 增益 dB)]`
   加一句说明，换音色改这里。
@@ -298,10 +325,12 @@ STYLES["a"] = {
 ## 已知的取舍
 
 * 方向 B 的浅色格是用程序化材质而不是照片贴图，原因见 `SOURCES.md`。
+* 阴影是被"改造"过的：渲染出来的投影本来一直拖到画布右下角，导出时用椭圆径向
+  遮罩压成以底座为中心的接触阴影，所以只保留向右下的一小段，不会出现硬边。
 * 棋子只有 12 张静态图，没有"被吃掉后放托盘"的侧视或躺倒姿态。
 * 棋盘图里没有坐标、没有边框、没有产地水印；坐标由 App 画。
 * 接触阴影是黑白的（RGB 全 0），没有颜色；放在任何棋盘上都通用。
-* 60.5° 下王和后的可见高度只差 0.003 格（模型本来只差 5%，投影后又压平了），
-  区分靠王冠的十字和后冠的圆球，不靠高矮。
-* 每张棋子图 384×486 解码后约 0.75 MB，12 张同时在场约 8 MB。棋盘组件如果要省
-  内存，`BitmapFactory.Options.inSampleSize` 降到一半（192 宽）画质也够。
+* 35° 下后排的高子会挡住前一格（c5/c4 两个象会叠在一起），这是原型的样子，
+  用户要的就是这个立体感。
+* 每张棋子图 384×630 解码后约 0.97 MB，12 张同时在场约 11.6 MB。棋盘组件如果要
+  省内存，`BitmapFactory.Options.inSampleSize` 降到一半（192 宽）画质也够。
