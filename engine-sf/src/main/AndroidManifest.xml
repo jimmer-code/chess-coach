@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Stockfish 以可执行文件形式随 jniLibs 打包（libstockfish.so），
+  需要安装时把它解压到 nativeLibraryDir 才能用 ProcessBuilder 启动。
+  不读写外部存储，不需要任何权限。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:extractNativeLibs="true" />
+</manifest>

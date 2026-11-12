@@ -1,0 +1,2 @@
+# Stockfish 源码、NNUE 网络和编译中间产物都由 scripts/fetch-stockfish.sh 下载生成
+build-src/

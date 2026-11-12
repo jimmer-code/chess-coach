@@ -40,6 +40,8 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Stockfish 是打包成 libstockfish.so 的可执行文件，要从 nativeLibraryDir 启动，所以原生库必须解压到磁盘。
+    packaging { jniLibs.useLegacyPackaging = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
