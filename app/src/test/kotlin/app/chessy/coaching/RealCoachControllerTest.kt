@@ -88,9 +88,12 @@ class RealCoachControllerTest {
         /** 这些 FEN 的分析永远不算完（测取消）。 */
         var hangOn: Set<String> = emptySet()
         var hangAll = false
+        /** 前 N 次调用抛异常（测重试）。 */
+        var failFirst = 0
 
         override suspend fun analyze(fen: String, nodes: Long, multiPv: Int): SfResult {
             calls += Call(fen, nodes, multiPv)
+            if (failFirst > 0) { failFirst--; throw IllegalStateException("engine restarting") }
             if (hangAll || fen in hangOn) {
                 try {
                     awaitCancellation()
@@ -212,6 +215,17 @@ class RealCoachControllerTest {
         engine.calls.filter { it.multiPv == multiPv }.map { it.fen }.toSet()
 
     // ---------- 分析只算一次 / 过时丢弃 ----------
+
+    @Test
+    fun `transient engine failure is retried and eval still shows`() = runTest {
+        val engine = FakeCoachEngine().apply { failFirst = 2; default = { sfResult("e2e4", 30) } }
+        val game = newGame()
+        val coach = newCoach(game, engine)
+        game.newGame(config())
+        advanceUntilIdle()
+        assertNotNull(coach.state.value.eval, "引擎偶发失败 2 次后应重试成功")
+        assertEquals(3, engine.calls.count { it.multiPv == 1 })
+    }
 
     @Test
     fun `each position analyzed once, replay uses cache`() = runTest {

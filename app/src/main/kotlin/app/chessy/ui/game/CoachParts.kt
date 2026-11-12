@@ -360,6 +360,8 @@ fun EvalStrip(
         } else {
             Box(Modifier.fillMaxSize().background(opponent))
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(human))
+            // 中线刻度：一眼看出谁多谁少
+            Box(Modifier.align(Alignment.Center).width(1.5.dp).fillMaxHeight().background(p.accent))
         }
     }
 }

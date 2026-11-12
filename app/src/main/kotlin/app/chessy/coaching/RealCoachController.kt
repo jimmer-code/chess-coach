@@ -111,6 +111,7 @@ class RealCoachController(
     private var analyzeJob: Job? = null
     private var analyzeKey: String? = null
     private val failedKeys = HashSet<String>()
+    private val failCounts = HashMap<String, Int>()
 
     private var thermal = PowerManager.THERMAL_STATUS_NONE
     private var foreground = true
@@ -143,7 +144,7 @@ class RealCoachController(
             engine.inForeground.collect { f ->
                 if (foreground == f) return@collect
                 foreground = f
-                if (f) failedKeys.clear()   // Stockfish 被重启后允许重试
+                if (f) { failedKeys.clear(); failCounts.clear() }   // Stockfish 被重启后允许重试
                 onGame(game.state.value)
             }
         }
@@ -377,7 +378,10 @@ class RealCoachController(
                 } catch (e: CancellationException) {
                     null   // 被取消：不写缓存、不记失败
                 } catch (e: Exception) {
-                    failedKeys += key
+                    // 偶发失败（引擎重启、读超时）重试 2 次，再失败才放弃这个局面
+                    val n = (failCounts[key] ?: 0) + 1
+                    failCounts[key] = n
+                    if (n >= 3) failedKeys += key
                     null
                 }
                 if (result != null) cache[key] = result
@@ -454,8 +458,9 @@ class RealCoachController(
         }
         val v = verdicts[i] ?: return null
         val best = analysisOf(keys[i])?.bestMove?.takeIf { it.isNotEmpty() }
-        // 两句都给：坏棋时第一句常是"这步把优势让出去了"，有用的"更好的是 X"在第二句。
-        val text = Explain.ownMove(fenBefore, last.uci, CoachVerdict.valueOf(v.name), best, max = 2)
+        // 坏棋给两句（问题 + "更好的是 X"）；好棋气泡只要一句，详细的留给"为什么？"。
+        val bad = v == MoveVerdict.INACCURACY || v == MoveVerdict.MISTAKE || v == MoveVerdict.BLUNDER
+        val text = Explain.ownMove(fenBefore, last.uci, CoachVerdict.valueOf(v.name), best, max = if (bad) 2 else 1)
             .joinToString("").ifEmpty { null } ?: return null
         val tone = when (v) {
             MoveVerdict.BEST, MoveVerdict.GOOD -> BubbleTone.PRAISE
@@ -597,7 +602,7 @@ class RealCoachController(
         } else {
             Explain.opponentMove(fenBefore, rec.uci, human, max = 3)
         }
-        return lines.joinToString(" ")
+        return lines.joinToString("")
     }
 
     private fun buildExplainRequest(
@@ -777,14 +782,16 @@ class RealCoachController(
     }
 
     private fun evalView(g: GameUiState, human: Color): EvalView? {
-        val idx = keys.lastIndex
-        if (idx < 0) return null
-        val w = winHumanAt(idx, human) ?: return null
+        if (keys.isEmpty()) return null
+        // 当前局面还没算出来（刚走完、或这次分析失败）时沿用最近一个算过的局面，局势条不闪灰。
+        val idx = (keys.lastIndex downTo maxOf(0, keys.lastIndex - 4))
+            .firstOrNull { winHumanAt(it, human) != null } ?: return null
+        val w = winHumanAt(idx, human)!!
         val line = analysisOf(keys[idx])?.lines?.firstOrNull()
         return EvalView(
             winChance = w.toFloat(),
             words = EvalWords.describe(w),
-            numberText = if (prefs.showNumbers) numberText(line, g.fen, human) else null,
+            numberText = if (prefs.showNumbers) numberText(line, fens[idx], human) else null,
         )
     }
 

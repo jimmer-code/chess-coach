@@ -199,7 +199,24 @@ internal fun ownMoveText(fenBefore: String, uci: String, verdict: Verdict?, best
     val fa = analyzeFull(before, uci)
     val out = ArrayList<String>(max)
     if (verdict == null || verdict == Verdict.BEST || verdict == Verdict.GOOD) {
-        out += reasonText(fa)
+        val first = reasonText(fa)
+        out += first
+        // 走完后新盯上的对方子（第一句没提到过的）
+        fa.moveFacts.newThreats.firstOrNull { it.kind == FactKind.HANGING && it.squares[0] !in first }?.let {
+            val sq = it.squares[0]
+            out += "现在它 $sq 的${nameAt(fa.after, sq)}被你盯上了，没人保护。"
+        }
+        when {
+            verdict == Verdict.BEST -> out += "这正是最好的一步。"
+            verdict == Verdict.GOOD && bestUci != null && bestUci != uci -> {
+                val bf = analyzeFull(before, bestUci)
+                out += "也可以考虑 ${bf.moveFacts.san}：${reasonText(bf).substringAfter('：')}"
+            }
+        }
+        val opp = fa.moveFacts.mover.opposite
+        if (verdict != null && fa.factsAfter.none { it.kind == FactKind.HANGING && it.side == opp }) {
+            out += "走完你没有子挂着，很稳。"
+        }
     } else {
         // 先说问题
         val problem = when {

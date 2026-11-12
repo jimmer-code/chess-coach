@@ -373,13 +373,6 @@ private fun CompactGame(
             }
         }
         OpponentBar(state, Modifier.height(42.dp))
-        if (coach.enabled) {
-            EvalStrip(
-                eval = coach.eval,
-                humanColor = state.humanColor,
-                modifier = Modifier.fillMaxWidth().height(4.dp).padding(horizontal = 1.dp),
-            )
-        }
         BoxWithConstraints(
             Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = Alignment.Center,
@@ -398,6 +391,14 @@ private fun CompactGame(
                 onMove = onMove,
                 onIllegalDrop = onIllegal,
                 onPieceLifted = { onLift() },
+            )
+        }
+        // 局势条放在棋盘下沿：立体棋子会探出棋盘上沿，放上面会被挡住。
+        if (coach.enabled) {
+            EvalStrip(
+                eval = coach.eval,
+                humanColor = state.humanColor,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).height(6.dp),
             )
         }
         MyBar(state, Modifier.height(18.dp), eval = coach.eval.takeIf { coach.enabled })
@@ -591,7 +592,8 @@ private fun WideGame(
                         )
                     }
                 }
-                MyBar(state, Modifier.height(20.dp), eval = coach.eval.takeIf { coach.enabled })
+                // 内屏的局势文字已经在右侧面板顶部，这里不再重复。
+                MyBar(state, Modifier.height(20.dp))
                 Spacer(Modifier.height(6.dp))
                 GameActionRow(
                     state = state,
