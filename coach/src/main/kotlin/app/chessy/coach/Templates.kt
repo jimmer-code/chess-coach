@@ -18,6 +18,9 @@ internal fun zhName(t: PieceType): String = when (t) {
 
 private fun who(side: Color, viewer: Color) = if (side == viewer) "你" else "它"
 
+private fun nameAt(pos: Position, sq: String): String =
+    pos.pieceAt(Square.parse(sq))?.type?.let(::zhName) ?: "子"
+
 /** 按事实涉及的格子做确定性散列，在几种说法里挑一种（同一事实永远同一句）。 */
 private fun pickVariant(fact: Fact, n: Int): Int =
     (fact.squares.joinToString(",").hashCode() and Int.MAX_VALUE) % n
@@ -74,7 +77,12 @@ internal fun reasonText(fa: FullAnalysis): String {
         }
         BestKind.DEFEND -> "$san：防住它的杀棋。"
         BestKind.CAPTURE_HANGING -> "$san：吃掉没有保护的${zhName(fa.moveFacts.captured!!)}。"
-        BestKind.FORK -> "$san：同时攻击它两个子。"
+        BestKind.FORK -> {
+            val fk = fa.moveFacts.newThreats.firstOrNull { it.kind == FactKind.FORK }
+            val ts = fk?.squares?.drop(1)
+                ?.joinToString("和") { "$it 的${nameAt(fa.after, it)}" }
+            if (ts.isNullOrEmpty()) "$san：同时攻击它两个子。" else "$san：同时攻击它$ts。"
+        }
         BestKind.DEVELOP -> "$san：把${zhName(fa.moveFacts.piece)}出动。"
         BestKind.CASTLE -> "$san：王车易位，王更安全。"
         BestKind.CHECK -> "$san：将军，逼着它应。"
@@ -141,20 +149,29 @@ internal fun opponentMoveText(fenBefore: String, uci: String, viewer: Color, max
     var covered: Fact? = null
     for (k in THREAT_PRIORITY) {
         val f = mf.newThreats.firstOrNull { it.kind == k } ?: continue
-        out += factSentence(f, fa.after, viewer)
+        out += if (k == FactKind.CHECK && f.squares.size > 1 && fa.move.to.name !in f.squares.drop(1)) {
+            // 闪将：将军的不是刚走的那个子
+            val checker = fa.after.pieceAt(Square.parse(f.squares[1]))?.type?.let(::zhName) ?: "子"
+            "它的${zhName(mf.piece)}一跳开，后面的${checker}就将军了！"
+        } else factSentence(f, fa.after, viewer)
         covered = f
         break
     }
-    // ② viewer 现在挂着的子（不论是不是这步造成的），不重复 ① 讲过的
+    val used = HashSet(covered?.squares ?: emptyList())
+    // ② viewer 现在挂着的子（不论是不是这步造成的）；目标格和前面句子重复就跳过
     if (out.size < max) {
         val hang = fa.factsAfter.filter {
             it.kind == FactKind.HANGING && it.side == mf.mover && it != covered &&
+                    it.squares[0] !in used &&
                     fa.after.pieceAt(Square.parse(it.squares[0]))?.color == viewer
         }.maxByOrNull { it.value }
-        if (hang != null) out += factSentence(hang, fa.after, viewer)
+        if (hang != null) {
+            out += factSentence(hang, fa.after, viewer)
+            used += hang.squares
+        }
     }
-    // ③ 这步本身的意图：吃子 / 出子 / 易位 / 抢中心 / 升变
-    if (out.size < max) {
+    // ③ 这步本身的意图：吃子 / 出子 / 易位 / 抢中心 / 升变；落点格重复就跳过
+    if (out.size < max && fa.move.to.name !in used) {
         val s = when {
             mf.captured != null -> "它吃掉了你 ${fa.move.to.name} 的${zhName(mf.captured)}。"
             mf.develops -> "它把${zhName(mf.piece)}出到 ${fa.move.to.name}。"
@@ -198,18 +215,53 @@ internal fun ownMoveText(fenBefore: String, uci: String, verdict: Verdict?, best
     return out.take(max)
 }
 
+/** MATE_THREAT 对应杀着的 SAN（轮走方直接算，不轮走方按"空着"算）。 */
+private fun mateSan(fact: Fact, pos: Position): String {
+    val p = if (pos.sideToMove == fact.side) pos else passPosition(pos) ?: return ""
+    return mateIn1(p)?.let { p.san(it) } ?: ""
+}
+
+/** MATE_THREAT 里瞄着落点格的棋子名（按子力从大到小去重，如"后和象"）。 */
+private fun matePieces(fact: Fact, pos: Position): String {
+    val to = fact.squares.getOrNull(1) ?: return ""
+    val b = Board.of(pos)
+    return attackersTo(b, 0L, Square.parse(to).index, fact.side)
+        .map { b.cell[it]!!.type }
+        .sortedByDescending(::pieceValue)
+        .map(::zhName)
+        .distinct()
+        .joinToString("和")
+}
+
 /** 把一条事实翻成一句中文（viewer 视角决定"你 / 它"）。 */
 internal fun factSentence(fact: Fact, pos: Position, viewer: Color): String {
     val me = fact.side == viewer
-    fun p(sq: String) = pos.pieceAt(Square.parse(sq))?.type?.let(::zhName) ?: "子"
+    fun p(sq: String) = sq.takeIf { it.length == 2 }?.let { pos.pieceAt(Square.parse(it))?.type?.let(::zhName) } ?: "子"
     return when (fact.kind) {
-        FactKind.CHECK -> if (me) "你在将军！"
-        else if (pickVariant(fact, 2) == 0) "它在将军！"
-        else "小心，它的${fact.squares.getOrNull(1)?.let(::p) ?: "子"}在将军！"
-        FactKind.MATE_THREAT -> if (me) {
-            if (pickVariant(fact, 2) == 0) "你下一步有杀棋！" else "你有一步杀，找找看。"
-        } else {
-            if (pickVariant(fact, 2) == 0) "小心，它下一步就能杀你。" else "危险：它已经有了一步杀。"
+        FactKind.CHECK -> {
+            val csq = fact.squares.getOrNull(1) ?: ""
+            if (csq.isEmpty()) {
+                if (me) "你在将军！" else "它在将军！"
+            } else if (me) {
+                if (pickVariant(fact, 2) == 0) "你的${p(csq)}在将军！"
+                else "你在将军：${p(csq)}盯着它的王。"
+            } else {
+                if (pickVariant(fact, 2) == 0) "它的${p(csq)}在将军！"
+                else "小心，它的${p(csq)}在 $csq 将军你。"
+            }
+        }
+        FactKind.MATE_THREAT -> {
+            val to = fact.squares.getOrNull(1) ?: ""
+            if (me) {
+                if (pickVariant(fact, 2) == 0) "你有一步杀：看看 $to。"
+                else "你下一步有杀棋，盯紧 $to。"
+            } else {
+                val san = mateSan(fact, pos)
+                if (san.isEmpty()) "危险：它已经有了一步杀。"
+                else if (pickVariant(fact, 2) == 0)
+                    "小心！它的${matePieces(fact, pos)}都瞄着 $to，下一步 $san 就将杀你。"
+                else "危险：它下一步 $san 就是杀棋，$to 要守住。"
+            }
         }
         FactKind.HANGING -> if (me) {
             if (pickVariant(fact, 2) == 0) "它 ${fact.squares[0]} 的${p(fact.squares[0])}没人保护，你能白吃。"
@@ -223,33 +275,33 @@ internal fun factSentence(fact: Fact, pos: Position, viewer: Color): String {
             val t1 = fact.squares.getOrNull(1) ?: ""
             val t2 = fact.squares.getOrNull(2) ?: ""
             if (me) {
-                if (pickVariant(fact, 2) == 0) "你的$a 同时捉它两个子！"
-                else "你的$a 双击：$t1 和 $t2 都有危险。"
+                if (pickVariant(fact, 2) == 0) "你的${a}同时捉它 $t1 的${p(t1)}和 $t2 的${p(t2)}！"
+                else "你的${a}双击：$t1 的${p(t1)}和 $t2 的${p(t2)}都有危险。"
             } else {
-                if (pickVariant(fact, 2) == 0) "小心：它的$a 同时捉你 $t1 的${p(t1)}和 $t2 的${p(t2)}。"
-                else "它的${a}一子捉双，$t1 和 $t2 都被盯上。"
+                if (pickVariant(fact, 2) == 0) "小心：它的${a}同时捉你 $t1 的${p(t1)}和 $t2 的${p(t2)}！"
+                else "它的${a}一子捉双：$t1 的${p(t1)}和 $t2 的${p(t2)}都被盯上。"
             }
         }
         FactKind.PIN -> {
             val pin = p(fact.squares[0]); val a = fact.squares.getOrNull(1) ?: ""
             val bsq = fact.squares.getOrNull(2) ?: ""
             if (me) {
-                if (pickVariant(fact, 2) == 0) "你的$pin 牵制住它 $a 的${p(a)}。"
-                else "它 $a 的${p(a)}被你的$pin 钉住了。"
+                if (pickVariant(fact, 2) == 0) "你的${pin}牵制住它 $a 的${p(a)}：${p(a)}一走，后面的${p(bsq)}就丢了。"
+                else "它 $a 的${p(a)}被你的${pin}钉住了。"
             } else {
-                if (pickVariant(fact, 2) == 0) "你 $a 的${p(a)}被它的$pin 牵制了，别乱动。"
-                else "小心牵制：你 $a 的${p(a)}后面是${p(bsq)}。"
+                if (pickVariant(fact, 2) == 0) "它的${pin}牵制住你 $a 的${p(a)}：${p(a)}一走，后面的${p(bsq)}就丢了。"
+                else "小心：你 $a 的${p(a)}被它的${pin}牵制住了，后面是${p(bsq)}。"
             }
         }
         FactKind.SKEWER -> {
             val pin = p(fact.squares[0]); val a = fact.squares.getOrNull(1) ?: ""
             val bsq = fact.squares.getOrNull(2) ?: ""
             if (me) {
-                if (pickVariant(fact, 2) == 0) "你的$pin 串击它 $a 的${p(a)}，后面还有${p(bsq)}。"
+                if (pickVariant(fact, 2) == 0) "你的${pin}串击它 $a 的${p(a)}，后面还有${p(bsq)}。"
                 else "它 $a 的${p(a)}一闪开，你就能吃后面的${p(bsq)}。"
             } else {
-                if (pickVariant(fact, 2) == 0) "它的$pin 在串击你 $a 的${p(a)}。"
-                else "小心串击：你 $a 的${p(a)}后面是${p(bsq)}。"
+                if (pickVariant(fact, 2) == 0) "它的${pin}在串击你 $a 的${p(a)}，它一让开后面的${p(bsq)}就丢。"
+                else "小心串击：你 $a 的${p(a)}后面是${p(bsq)}，挡的是它的${pin}。"
             }
         }
         FactKind.TRAPPED -> if (me) {
@@ -261,23 +313,23 @@ internal fun factSentence(fact: Fact, pos: Position, viewer: Color): String {
         }
         FactKind.MATERIAL -> when {
             fact.value == 0 -> "双方子力相等。"
-            me -> "你多 ${fact.value} 分。"
-            else -> "它多 ${fact.value} 分。"
+            me -> "你多${fact.value}分。"
+            else -> "它多${fact.value}分。"
         }
-        FactKind.DEVELOPMENT -> "${who(fact.side, viewer)}还有 ${fact.value} 个马或象没出动。"
+        FactKind.DEVELOPMENT -> "${who(fact.side, viewer)}还有${fact.value}个马或象没出动。"
         FactKind.KING_SAFETY -> when (fact.detail) {
             "castled" -> if (me) "你的王已经躲好了。" else "它的王已经易位，躲得不错。"
             "can_castle" -> if (me) "你还可以王车易位。" else "它还能易位。"
             else -> if (me) "你的王还在中路，中心的线开着，要小心。" else "它的王在中路，中心线还开着。"
         }
-        FactKind.CENTER -> "${who(fact.side, viewer)}控制着中心 ${fact.value} 格。"
+        FactKind.CENTER -> "${who(fact.side, viewer)}控制着中心${fact.value}格。"
         FactKind.PAWN_STRUCTURE -> {
             val parts = fact.detail.split(':')
             val sq = fact.squares.firstOrNull() ?: ""
             when (parts.getOrNull(0)) {
-                "doubled" -> "${who(fact.side, viewer)} ${parts.getOrNull(1)} 列有叠兵。"
-                "isolated" -> "${who(fact.side, viewer)} ${parts.getOrNull(1)} 列的兵是孤兵。"
-                else -> "${who(fact.side, viewer)} $sq 的兵是通路兵。"
+                "doubled" -> "${who(fact.side, viewer)}在${parts.getOrNull(1)}列有叠兵。"
+                "isolated" -> "${who(fact.side, viewer)}在${parts.getOrNull(1)}列的兵是孤兵。"
+                else -> "${who(fact.side, viewer)}在 $sq 的兵是通路兵。"
             }
         }
     }

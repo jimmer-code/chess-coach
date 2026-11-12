@@ -92,8 +92,71 @@ class ExplainTest {
     fun `opponentMove 杀棋威胁`() {
         val s = Explain.opponentMove(
             "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 3 3", "f1c4", Color.BLACK)
-        assertTrue(s.any { it.contains("杀") }, s.toString())
+        // 第一句必须同时指出杀的落点格和杀着 SAN
+        assertTrue(s[0].contains("f7"), s.toString())
+        assertTrue(s[0].contains("Qxf7"), s.toString())
+        assertTrue(s[0].contains("杀"), s.toString())
         assertTrue(s.size <= 2)
+    }
+
+    @Test
+    fun `opponentMove 将军说出哪个子`() {
+        // 平车带将：车将军
+        val s = Explain.opponentMove("4r3/3k4/8/8/8/8/8/4R1K1 w - - 0 1", "e1d1", Color.BLACK)
+        assertTrue(s[0].contains("车"), s.toString())
+        assertTrue(s[0].contains("将军"), s.toString())
+        // 闪将：将军的是后面的象，不是刚走的马
+        val s2 = Explain.opponentMove("7k/8/8/4N3/8/8/8/B5K1 w - - 0 1", "e5f3", Color.BLACK)
+        assertTrue(s2[0].contains("象"), s2.toString())
+        assertTrue(s2[0].contains("将军"), s2.toString())
+    }
+
+    @Test
+    fun `opponentMove 双击说出目标棋子`() {
+        val s = Explain.opponentMove("3q2kr/8/6P1/4N3/8/8/8/6K1 w - - 0 1", "e5f7", Color.BLACK)
+        assertTrue(s[0].contains("后") && s[0].contains("车"), s.toString())
+        assertTrue(s[0].contains("d8") && s[0].contains("h8"), s.toString())
+        // 同一个目标不在第二句重复（d8 的后已经在双击里说过了）
+        assertTrue(s.size == 1 || (!s[1].contains("d8") && !s[1].contains("h8")), s.toString())
+    }
+
+    @Test
+    fun `opponentMove 牵制说出牵制者`() {
+        val s = Explain.opponentMove("4q1k1/8/8/4n3/8/8/8/3R2K1 w - - 0 1", "d1e1", Color.BLACK)
+        assertTrue(s[0].contains("车"), s.toString())
+        assertTrue(s[0].contains("e5"), s.toString())
+        assertTrue(s[0].contains("牵制"), s.toString())
+    }
+
+    @Test
+    fun `输出没有汉字间空格`() {
+        val cases = listOf(
+            "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 3 3@f1c4",
+            "6k1/8/8/4p3/8/8/1N6/6K1 w - - 0 1@b2d3",
+            "6k1/8/8/4p3/8/3N4/8/6K1 w - - 0 1@d3e5",
+            "7k/8/8/4N3/8/8/8/B5K1 w - - 0 1@e5f3",
+            "3q2kr/8/6P1/4N3/8/8/8/6K1 w - - 0 1@e5f7",
+            "4q1k1/8/8/4n3/8/8/8/3R2K1 w - - 0 1@d1e1",
+            "4k3/8/4n3/8/8/8/8/4R1K1 w - - 0 1@e1d1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1@g1f3",
+            "n5k1/8/8/P7/8/5B2/8/2R3K1 w - - 0 1@f3e4",
+            "6k1/8/8/2p5/2p5/8/P7/6K1 w - - 0 1@g1f2",
+        )
+        val bad = Regex("[\\u4e00-\\u9fff] [\\u4e00-\\u9fff]")
+        val all = mutableListOf<String>()
+        for (c in cases) {
+            val (fen, uci) = c.split('@')
+            all += Explain.opponentMove(fen, uci, Color.BLACK)
+            all += Explain.opponentMove(fen, uci, Color.WHITE)
+            all += Explain.ownMove(fen, uci, Verdict.GOOD, null)
+            all += Explain.ownMove(fen, uci, Verdict.BLUNDER, null)
+            Facts.of(fen).forEach { f ->
+                all += Explain.fact(f, fen, Color.BLACK)
+                all += Explain.fact(f, fen, Color.WHITE)
+            }
+        }
+        val hits = all.filter { bad.containsMatchIn(it) }
+        assertTrue(hits.isEmpty(), "汉字间不应有空格: $hits")
     }
 
     @Test
