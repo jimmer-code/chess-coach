@@ -13,6 +13,7 @@ import app.chessy.core.Game
 import app.chessy.core.GameResult
 import app.chessy.core.Move
 import app.chessy.core.PieceType
+import app.chessy.core.Position
 import app.chessy.game.AssistLevel
 import app.chessy.game.GameController
 import app.chessy.game.GameEvent
@@ -96,6 +97,18 @@ class ScreenshotHarness {
     }
 
     @Test(timeout = 120_000)
+    fun gameStart_light() = capture("game_start_light", Routes.GAME) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = freshGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun gameStart_dark() = capture("game_start_dark", Routes.GAME) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = freshGame())
+    }
+
+    @Test(timeout = 120_000)
     fun game_light() = capture("game_light", Routes.GAME) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
@@ -166,6 +179,30 @@ class ScreenshotHarness {
         humanColor = ChessColor.WHITE,
         updatedAtMillis = System.currentTimeMillis() - 4 * 60_000,
     )
+
+    /** 刚开局的空棋盘：没有可悔的棋，底部"悔棋"置灰。 */
+    private fun freshGame(): GameUiState {
+        val position = Position.START
+        return GameUiState(
+            gameId = 41,
+            fen = position.fen(),
+            humanColor = ChessColor.WHITE,
+            sideToMove = ChessColor.WHITE,
+            phase = Phase.HUMAN_TO_MOVE,
+            moves = emptyList(),
+            lastMove = null,
+            checkSquare = null,
+            legalMoves = position.legalMoves().groupBy({ it.from.name }, { it.uci() }),
+            opponent = OpponentProfile("老周", 1200, "1200 分 · 初级"),
+            result = GameResult.ONGOING,
+            endReason = EndReason.NONE,
+            capturedByWhite = emptyList(),
+            capturedByBlack = emptyList(),
+            materialDiff = 0,
+            canUndo = false,
+            config = NewGameConfig(opponentElo = 1200, side = SideChoice.WHITE),
+        )
+    }
 
     /**
      * 意大利开局走到 Blackburne Shilling 的一路：双方都有吃子，最后黑后 Qxe4+ 将军。

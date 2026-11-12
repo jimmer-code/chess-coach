@@ -342,7 +342,7 @@ fun OpeningCard(opening: OpeningUi?, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                opening?.nameZh ?: "还没进开局库",
+                opening?.nameZh ?: "开局",
                 color = p.textPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
