@@ -62,8 +62,9 @@ class LlmClient(
     private val timeoutMs: Long = 15_000,
     private val transport: HttpTransport = UrlConnectionTransport(),
 ) {
-    suspend fun explain(request: ExplainRequest): ExplainResult =
-        Explainer.forClient(this, endpoints, cacheDir, timeoutMs, transport).explain(request)
+    private val impl = Explainer(endpoints, cacheDir, timeoutMs, transport)
+
+    suspend fun explain(request: ExplainRequest): ExplainResult = impl.explain(request)
 }
 
 /** 可替换的 HTTP 层（测试用假实现）。返回 SSE 的逐行文本；非 200 抛 [HttpStatusException]。 */

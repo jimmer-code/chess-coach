@@ -18,7 +18,6 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 /** [LlmClient] 的内部实现：两条通道、SSE 解析、校验、缓存。 */
@@ -190,19 +189,6 @@ internal class Explainer(
         private const val CACHE_LIMIT = 64
         private const val MAX_CHARS = 200
 
-        private val instances = WeakHashMap<LlmClient, Explainer>()
-
-        /** `LlmClient` 的字段都是 val，缓存要跨调用保留，所以按实例挂一个 [Explainer]。 */
-        fun forClient(
-            client: LlmClient,
-            endpoints: List<LlmEndpoint>,
-            cacheDir: File?,
-            timeoutMs: Long,
-            transport: HttpTransport,
-        ): Explainer = synchronized(instances) {
-            instances.getOrPut(client) { Explainer(endpoints, cacheDir, timeoutMs, transport) }
-        }
-
         private const val HEX = "0123456789abcdef"
 
         private fun sha256(text: String): String {
@@ -231,6 +217,8 @@ internal object RequestJson {
         put("stream", true)
         put("temperature", 0.3)
         put("max_tokens", 300)
+        // DeepSeek V4.1 默认先输出几百字推理（reasoning_content）才给答案；讲解两三句话用不着，关掉能快好几秒。
+        put("reasoning_effort", "off")
         put(
             "messages",
             buildJsonArray {
