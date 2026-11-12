@@ -2,6 +2,7 @@ package app.chessy.coach
 
 import app.chessy.core.Color
 import app.chessy.core.PieceType
+import app.chessy.core.Position
 
 /*
  * :coach 的公开接口（Claude 维护，签名和字段含义不能改；需要更多参数时加在末尾并给默认值）。
@@ -117,7 +118,7 @@ object Facts {
      * 排序：先按 kind 在 [FactKind] 里的声明顺序，同 kind 内先 WHITE 后 BLACK，再按 squares 字典序。
      * 局面必须合法；非法 FEN 抛 IllegalArgumentException。
      */
-    fun of(fen: String): List<Fact> = TODO("T-10")
+    fun of(fen: String): List<Fact> = FactsEngine.of(fen)
 
     /**
      * 一步棋新产生的威胁：走完 [uci] 以后，Facts.of(新局面) 里 side == 走棋方、kind 属于
@@ -125,12 +126,13 @@ object Facts {
      * 减去走之前（Facts.of(fenBefore)）已经存在的同一条事实（kind + side + squares 全等算同一条；
      * 被走的子换了格子，自然算新的）。顺序同 [of]。
      */
-    fun newThreats(fenBefore: String, uci: String): List<Fact> = TODO("T-10")
+    fun newThreats(fenBefore: String, uci: String): List<Fact> = FactsEngine.newThreats(fenBefore, uci)
 }
 
 object MoveAnalyzer {
     /** [uci] 必须是 [fenBefore] 里的合法着法，否则抛 IllegalArgumentException。 */
-    fun analyze(fenBefore: String, uci: String): MoveFacts = TODO("T-10")
+    fun analyze(fenBefore: String, uci: String): MoveFacts =
+        analyzeFull(Position.fromFen(fenBefore), uci).moveFacts
 }
 
 /** 每步判语。 */
@@ -149,7 +151,21 @@ object Verdicts {
      * 例外：走之前胜率 ≥ 0.97 且走完仍 ≥ 0.90（大优之下随便走），最多判 INACCURACY；
      * 走之前胜率 ≤ 0.03（已经输定），最多判 INACCURACY。
      */
-    fun classify(winBefore: Double, winAfter: Double, playedBest: Boolean): Verdict = TODO("T-10")
+    fun classify(winBefore: Double, winAfter: Double, playedBest: Boolean): Verdict {
+        if (playedBest) return Verdict.BEST
+        // 加一点点 epsilon 抵消 0.6-0.45 = 0.149999… 这类浮点误差，保证 ≥ 边界按字面生效
+        val drop = winBefore - winAfter + 1e-9
+        var v = when {
+            drop >= 0.15 -> Verdict.BLUNDER
+            drop >= 0.10 -> Verdict.MISTAKE
+            drop >= 0.05 -> Verdict.INACCURACY
+            else -> Verdict.GOOD
+        }
+        if ((winBefore >= 0.97 && winAfter >= 0.90) || winBefore <= 0.03) {
+            if (v == Verdict.BLUNDER || v == Verdict.MISTAKE) v = Verdict.INACCURACY
+        }
+        return v
+    }
 }
 
 object EvalWords {
@@ -157,7 +173,15 @@ object EvalWords {
      * 局势条旁边的一句话（viewer 视角胜率 0..1）：
      * ≥0.90 "你大优"，≥0.70 "你占优"，≥0.57 "你稍好"，>0.43 "势均力敌"，>0.30 "对方稍好"，>0.10 "对方占优"，其余 "对方大优"。
      */
-    fun describe(winForViewer: Double): String = TODO("T-10")
+    fun describe(winForViewer: Double): String = when {
+        winForViewer >= 0.90 -> "你大优"
+        winForViewer >= 0.70 -> "你占优"
+        winForViewer >= 0.57 -> "你稍好"
+        winForViewer > 0.43 -> "势均力敌"
+        winForViewer > 0.30 -> "对方稍好"
+        winForViewer > 0.10 -> "对方占优"
+        else -> "对方大优"
+    }
 }
 
 /** 三级提示的内容。三级依次给出，界面每点一次往下走一级。 */
@@ -177,7 +201,8 @@ object Hints {
      * [bestUci] 是 Stockfish 的最佳着法；[alternatives] 是 MultiPV 的第 2、3 条线的第一步（可空）。
      * 必须合法，否则抛 IllegalArgumentException。
      */
-    fun plan(fen: String, bestUci: String, alternatives: List<String> = emptyList()): HintPlan = TODO("T-10")
+    fun plan(fen: String, bestUci: String, alternatives: List<String> = emptyList()): HintPlan =
+        hintPlan(fen, bestUci, alternatives)
 }
 
 object Explain {
@@ -188,21 +213,25 @@ object Explain {
      * 每类最多一句，总共最多 [max] 句；什么都没有时返回一句中性描述（"它的马走到了 f6。"）。
      * 例："它的象正瞄着你 f7 那个兵。"、"小心：它的马同时在捉你的车和后。"
      */
-    fun opponentMove(fenBefore: String, uci: String, viewer: Color, max: Int = 2): List<String> = TODO("T-10")
+    fun opponentMove(fenBefore: String, uci: String, viewer: Color, max: Int = 2): List<String> =
+        opponentMoveText(fenBefore, uci, viewer, max)
 
     /**
      * 人方自己刚走的一步：结合判语说一到两句。[bestUci] 是走之前 Stockfish 的最佳着法（可空）。
      * 好棋/最佳：说这步做成了什么；不精确/错误/严重错误：先说问题（例如"这步让你 e5 的马没人保护了"），
      * 再说更好的着法（"更好的是 Nf3：先把王翼的马出动。"）。最多 [max] 句。
      */
-    fun ownMove(fenBefore: String, uci: String, verdict: Verdict?, bestUci: String?, max: Int = 2): List<String> = TODO("T-10")
+    fun ownMove(fenBefore: String, uci: String, verdict: Verdict?, bestUci: String?, max: Int = 2): List<String> =
+        ownMoveText(fenBefore, uci, verdict, bestUci, max)
 
     /** 一条事实的中文句子。[viewer] 决定用"你 / 它"称呼（side == viewer 时用"你"）。 */
-    fun fact(fact: Fact, fen: String, viewer: Color): String = TODO("T-10")
+    fun fact(fact: Fact, fen: String, viewer: Color): String =
+        factSentence(fact, Position.fromFen(fen), viewer)
 
     /**
      * 给 LLM 的事实 JSON（紧凑、稳定字段顺序），内容：fen、轮走方、[facts]（kind/side/squares/value/detail）、
      * 可选的 move（MoveFacts 的主要字段，SAN 形式）。用 kotlinx 以外的手写序列化也可以，但输出必须是合法 JSON。
      */
-    fun factsJson(fen: String, facts: List<Fact>, move: MoveFacts? = null): String = TODO("T-10")
+    fun factsJson(fen: String, facts: List<Fact>, move: MoveFacts? = null): String =
+        factsJsonText(fen, facts, move)
 }
