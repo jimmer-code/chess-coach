@@ -29,3 +29,4 @@
 | Poly Haven `black_walnut_veneer_01` | 方向 C 棋盘 | CC0 | https://polyhaven.com/a/black_walnut_veneer_01 |
 | Poly Haven HDRI `studio_small_09` / `studio_kontrast_03` / `studio_kontrast_01` | 三个方向的环境光 | CC0 | https://polyhaven.com/a/studio_small_09 等 |
 | Kenney Impact Sounds / Interface Sounds / Music Jingles | App 音效（落子、吃子、将军、胜负等） | CC0 | https://kenney.nl/assets/impact-sounds 等，见 `art/SOURCES.md` |
+| kotlinx.serialization（JSON） | `:app` 设置与素材解析、`:llm` 请求和 SSE 解析 | Apache-2.0 | https://github.com/Kotlin/kotlinx.serialization |
