@@ -1,0 +1,6 @@
+# Python 工具环境（参考输出生成）
+tools/.venv/
+tools/models/
+tools/maia3-src/
+tools/__pycache__/
+*.pyc
