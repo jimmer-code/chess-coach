@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
@@ -30,10 +34,19 @@ import kotlin.math.roundToInt
  * ```
  * PieceIcon('N', BoardSkin.WOOD, Modifier.size(28.dp))   // 白马
  * PieceIcon('q', skin, Modifier.size(28.dp))             // 黑后
+ * PieceIcon('q', skin, Modifier.size(28.dp), outline = Color(0xFFD8CFC2)) // 深色底上的黑子加一圈浅色描边
  * ```
+ *
+ * [outline] 不是 Unspecified 时，在棋子外围画一圈约 1dp 的该色描边（把剪影染色后
+ * 向 8 个方向各偏移一次再画本体）。
  */
 @Composable
-fun PieceIcon(piece: Char, skin: BoardSkin, modifier: Modifier = Modifier) {
+fun PieceIcon(
+    piece: Char,
+    skin: BoardSkin,
+    modifier: Modifier = Modifier,
+    outline: Color = Color.Unspecified,
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -59,9 +72,27 @@ fun PieceIcon(piece: Char, skin: BoardSkin, modifier: Modifier = Modifier) {
         }
         val icon = iconState.value
         if (icon != null) {
+            val outlinePx = with(density) { 1.dp.toPx() }
+            val tint = remember(outline) {
+                if (outline.isSpecified) ColorFilter.tint(outline, BlendMode.SrcIn) else null
+            }
             Canvas(Modifier.size(with(density) { boxW.toDp() }, with(density) { boxH.toDp() })) {
                 val left = ((size.width - icon.width) / 2f).roundToInt()
                 val top = ((size.height - icon.height) / 2f).roundToInt()
+                if (tint != null) {
+                    val d = outlinePx
+                    val diag = d * 0.7071f
+                    val offsets = floatArrayOf(d, 0f, -d, 0f, 0f, d, 0f, -d, diag, diag, -diag, diag, diag, -diag, -diag, -diag)
+                    for (i in offsets.indices step 2) {
+                        drawImage(
+                            icon,
+                            dstOffset = IntOffset((left + offsets[i]).roundToInt(), (top + offsets[i + 1]).roundToInt()),
+                            dstSize = IntSize(icon.width, icon.height),
+                            colorFilter = tint,
+                            filterQuality = FilterQuality.Medium,
+                        )
+                    }
+                }
                 drawImage(
                     icon,
                     dstOffset = IntOffset(left, top),

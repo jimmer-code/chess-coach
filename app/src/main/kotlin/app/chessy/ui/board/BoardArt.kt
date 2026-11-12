@@ -77,6 +77,11 @@ internal object SkinMetricsCache {
     }
 }
 
+/** App 启动时调用：提前量好皮肤几何，棋盘第一帧就用最终尺寸（不跳）。 */
+suspend fun preloadSkinMetrics(context: Context, skin: BoardSkin) {
+    loadSkinMetrics(context.applicationContext, skin)
+}
+
 /** 后台解析 skin.json 并量出可见头顶高度；每个皮肤只算一次。 */
 internal suspend fun loadSkinMetrics(context: Context, skin: BoardSkin): SkinMetrics =
     withContext(Dispatchers.IO) {

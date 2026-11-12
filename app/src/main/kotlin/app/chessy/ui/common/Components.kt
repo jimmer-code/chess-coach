@@ -131,8 +131,8 @@ fun PlayerAvatar(
 
 
 /**
- * 吃掉的子：用 Unicode 棋子字形排成一行（写实图是棋盘组件的事，这里只是托盘）。
- * white=true 用空心字形，保证亮暗背景都看得清。
+ * 吃掉的子：用皮肤的棋子小图（PieceIcon）排成一行。
+ * 暗色主题下黑子加浅色描边，保证在深色托盘上看得清。
  */
 @Composable
 fun CapturedPieces(
@@ -149,8 +149,10 @@ fun CapturedPieces(
         // 真实棋子小图（PieceIcon，素材没好时它自己降级成字形）
         val skin = app.chessy.ui.LocalBoardSkin.current
         val iconSize = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize.toPx() * 1.55f).toDp() }
+        // 暗色主题下黑子和深色底几乎一样，加一圈浅色描边
+        val outline = if (p.dark && !white) p.textSecondary.copy(alpha = 0.85f) else androidx.compose.ui.graphics.Color.Unspecified
         shown.forEach { type ->
-            app.chessy.ui.board.PieceIcon(fenLetter(type, white), skin, Modifier.size(iconSize))
+            app.chessy.ui.board.PieceIcon(fenLetter(type, white), skin, Modifier.size(iconSize), outline = outline)
         }
         if (pieces.size > maxShown) {
             Text(
