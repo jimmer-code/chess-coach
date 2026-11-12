@@ -6,3 +6,5 @@
 |---|---|---|---|
 | AndroidX / Jetpack Compose | 界面 | Apache-2.0 | Google Maven |
 | kotlinx.coroutines | 并发 | Apache-2.0 | Maven Central |
+| Stockfish（sf_19） | 教练引擎 | GPL-3.0 | github.com/official-stockfish/Stockfish |
+| Stockfish NNUE 网络（nn-1a298aa575a0.nnue） | 局面评估权重 | GPL-3.0 | tests.stockfishchess.org |
