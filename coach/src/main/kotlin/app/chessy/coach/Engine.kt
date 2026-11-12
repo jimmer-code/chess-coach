@@ -231,7 +231,7 @@ internal fun passPosition(pos: Position): Position? {
 }
 
 /** 轮走方有没有一步将杀；有多个时取 (from,to) 最小的一个，保证可复现。 */
-private fun mateIn1(pos: Position): Move? {
+internal fun mateIn1(pos: Position): Move? {
     var best: Move? = null
     for (m in pos.legalMoves()) {
         // 防御非法输入（非走方被将时引擎会生成"吃王"着法）
@@ -264,11 +264,11 @@ internal fun computeFacts(pos: Position): List<Fact> {
     val facts = ArrayList<Fact>(24)
     val stm = pos.sideToMove
 
-    // CHECK：被将的是轮走方的王，将军的是对方（被牵制的子给不出将军）
+    // CHECK：被将的是轮走方的王，将军的是对方
     if (pos.isCheck()) {
         val ksq = b.kingSq[stm.ordinal]
+        // 被牵制的子照样能将军（牵制只限制它走动，不影响它攻击王），所以不过滤。
         val checkers = attackersTo(b, 0L, ksq, stm.opposite)
-            .filter { c -> b.cell[c]!!.type == PieceType.KING || !isPinned(b, 0L, c, stm.opposite) }
             .map(::sqName).sorted()
         facts += Fact(FactKind.CHECK, stm.opposite, listOf(sqName(ksq)) + checkers)
     }
