@@ -20,7 +20,7 @@
 ```bash
 # 首次：创建虚拟环境并安装 python-chess（只用于生成，不进入 App）
 python3 -m venv tools/openings/.venv
-tools/openings/.venv/bin/pip install python-chess==1.11.2
+tools/openings/.venv/bin/pip install python-chess==1.999   # PyPI 上的最新版号就是 1.999
 
 # 生成（缺 cache/*.tsv 时按 commit 从 GitHub 下载，走环境变量里的代理）
 tools/openings/.venv/bin/python tools/openings/build.py
@@ -80,11 +80,16 @@ tools/openings/.venv/bin/python tools/openings/build.py --check
 - Lichess 的名字结构是 `大类: 变例, 子变例`。脚本按冒号拆出大类，按逗号拆出变例片段，逐段查表，再用
   `：` 和 `，` 拼回去，例如 `Italian Game: Two Knights Defense, Fried Liver Attack`
   → `意大利开局：双马防御，炸肝攻击`。
-- 大类必须全部有译名；80 张卡里出现的变例片段也全部有译名。
-- 其余罕见变例没有通用译名时保留英文原文，不硬译（例如 `Sicilian Defense: Dragon Variation, Classical Variation, Zollner Gambit`
-  会得到 `西西里防御：龙式变例，古典变例，Zollner Gambit`）。
-- `zh_names.tsv` 的备注列记录了音译/意译依据，以及少数“无通用译名”的条目（Bongcloud、Sodium Attack 等）。
-- 拿不准的译名集中在报告里列出。
+- 大类 149 个、变例片段 2113 个（T-13 之后）**全部有译名**，不再有半中半英的名字。
+- 术语统一（T-13 定）：Variation 变例、Attack 攻击、Gambit 弃兵、Defense 防御、System 体系、
+  Line 着法（Main Line 主线、Sideline 支线）、Accepted 接受、Declined 拒绝、Deferred 延迟（中文前置）。
+  完整对照表写在 `zh_names.tsv` 的「变例片段（T-13）」一节开头。
+- 纯着法片段保留着法原样，只翻文字部分：`4. Bg5`、`a6`、`…a6 支线`、`含 Bc5`。
+- 人名按新华社译名表风格音译，有通行译名的用通行译名（Alekhine 阿廖欣、Tarrasch 塔拉施、
+  Rubinstein 鲁宾斯坦、Petrosian 彼得罗相），同一个人名在全表统一。
+  网络梗和冷门绰号意译（Aged Gibbon 老长臂猿、Monkey's Bum 猴子屁股），备注列写「意译」。
+- `zh_names.tsv` 的备注列记录每条的依据（人名/地名/意译/着法）。
+- 一致性用 `check_terms.py` 自动检查（术语、同名异译、残留英文）；`missing_segments.py` 列出缺译名片段。
 
 ## 80 张思路卡是怎么选的
 
@@ -185,7 +190,8 @@ tools/openings/.venv/bin/python tools/openings/build.py --check
 
 ## 已知取舍
 
-- 中文名只保证“大类 + 80 张卡涉及的变例”准确、通用；其余变例保留英文，避免生造译名。
+- 中文名现在覆盖全部大类（149）和全部变例片段（2113）。冷门变例的人名/绰号按音译或意译，`check_terms.py`
+  保证同一个名字全表一致；个别译法见 T-13 报告。
 - 思路卡是教学文字，不是引擎评估；同一局面下不同水平的棋手可能有不同计划，卡片只给最主流的思路。
 - Lichess 数据本身有几个拼写不统一的名字（`Grünfeld`、`Mieses-Kotrč` 等），脚本按原样保留，只在中文表里对齐。
 - `cache/` 和 `.venv/` 已在 `.gitignore` 里排除，不提交；重新生成时自动下载。
