@@ -28,6 +28,12 @@ interface CoachController {
     /** "为什么？"：讲解第 [ply] 个半回合（0 起，对应 GameUiState.moves 下标）。结果写进 state.why。 */
     fun askWhy(ply: Int)
 
+    /**
+     * 提示卡上的"为什么"：讲当前提示的这一步，外加大局观（现在是开局 / 中局 / 残局，你的目标，接下来怎么走）。
+     * 结果写进 state.why（sections 分段）；没有提示时无效果。
+     */
+    fun askHintWhy() {}
+
     fun dismissWhy()
 
     fun dismissRuleCard()
@@ -121,10 +127,12 @@ data class CoachBubble(
 )
 
 data class HintView(
-    /** 最好的一步和原因（一定提到这步的 SAN）；还没算好时是"教练还在想"。 */
+    /** 提示的这一步（"走 Nc3"，轮换时带"备选 2/3："）；还没算好时是"教练还在想"。 */
     val text: String,
     /** 还在算，算好后同一个提示会更新成答案。 */
     val pending: Boolean,
+    /** 这一步的一句原因（带这步的 SAN）；非空时提示卡上有"为什么"按钮，点了走 [CoachController.askHintWhy]。 */
+    val why: String? = null,
 )
 
 enum class WhySource { ONLINE, OFFLINE }
@@ -138,7 +146,11 @@ data class WhyView(
     val text: String?,
     /** ONLINE = DeepSeek 讲解（已过校验）；OFFLINE = 离线模板（断网、关闭联网或校验不过）。 */
     val source: WhySource,
+    /** 提示的"为什么"分段讲（这一步 / 目标 / 接下来）；非空时界面按段显示，不看 [text]。 */
+    val sections: List<WhyPart> = emptyList(),
 )
+
+data class WhyPart(val title: String, val body: String)
 
 enum class RuleKind { CASTLING, EN_PASSANT, PROMOTION }
 

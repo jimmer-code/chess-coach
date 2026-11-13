@@ -192,7 +192,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachFocusHint_dark() = capture(
         "coach_focus_hint_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。", pending = false)),
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         runBlocking { repo.setBoardFocus(true) }
@@ -202,7 +202,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachFlat_light() = capture(
         "coach_flat_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后。", pending = false)),
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后。")),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         runBlocking { repo.setBoardStyle(app.chessy.ui.settings.BoardStyle.FLAT) }
@@ -267,16 +267,44 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachHint_light() = capture(
         "coach_hint_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。", pending = false)),
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
     }
 
     @Test(timeout = 120_000)
+    fun coachHintWhy_light() = capture(
+        "coach_hint_why_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
+        actions = { it.onNodeWithTag("hint_why").performClick() },
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachHintWhySheet_light() = capture(
+        "coach_hint_why_sheet_light", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军。"), why = HINT_WHY_SAMPLE),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachHintWhySheet_dark() = capture(
+        "coach_hint_why_sheet_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军。"), why = HINT_WHY_SAMPLE),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
     fun coachHint_dark() = capture(
         "coach_hint_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("可以走 Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。", pending = false)),
+        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         ScriptedController(initialState = italianGame())
@@ -525,3 +553,17 @@ class ScreenshotHarness {
         override fun onAppForeground() {}
     }
 }
+
+private val HINT_WHY_SAMPLE = app.chessy.game.WhyView(
+    ply = 11, question = "为什么走 Qe2？", loading = false, text = null, source = app.chessy.game.WhySource.OFFLINE,
+    sections = listOf(
+        app.chessy.game.WhyPart("这一步", "Qe2：用后挡住将军，顺便逼它换后；不换的话它的后就得退回去。"),
+        app.chessy.game.WhyPart(
+            "开局 · 意大利开局：你的目标",
+            "· 你丢了两个兵，王还被将军：先把王护住，别再丢子。\n" +
+                "· 开局三件事还差：把 b1 的马、c1 的象出动，王车易位。\n" +
+                "· 换掉后以后局面变简单，你少兵就更难，所以接下来要靠出子快去找机会。",
+        ),
+        app.chessy.game.WhyPart("接下来", "你 Qe2，它多半应 Qxe2+，你再 Kxe2，它多半应 Nxc2，你再 Na3。"),
+    ),
+)

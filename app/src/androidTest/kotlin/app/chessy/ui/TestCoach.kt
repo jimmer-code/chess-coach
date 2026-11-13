@@ -24,6 +24,7 @@ import app.chessy.game.PlayerRating
 import app.chessy.game.RuleCard
 import app.chessy.game.SavedGameSummary
 import app.chessy.game.WhySource
+import app.chessy.game.WhyPart
 import app.chessy.game.WhyView
 import app.chessy.ui.board.BoardArrow
 import app.chessy.ui.board.BoardOverlay
@@ -58,7 +59,7 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
     override fun requestHint() {
         if (_state.value.hint != null) return
         hintRequests++
-        _state.update { it.copy(hint = HintView(HINT_TEXT, pending = false)) }
+        _state.update { it.copy(hint = HintView(HINT_TEXT, pending = false, why = HINT_WHY)) }
     }
 
     override fun dismissHint() {
@@ -88,6 +89,25 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
         }
     }
 
+    var hintWhyRequests = 0
+        private set
+
+    override fun askHintWhy() {
+        hintWhyRequests++
+        _state.update {
+            it.copy(
+                why = WhyView(
+                    ply = 0, question = "为什么走 Nf3？", loading = false, text = null, source = WhySource.OFFLINE,
+                    sections = listOf(
+                        WhyPart("这一步", HINT_WHY),
+                        WhyPart("开局：你的目标", "· 开局三件事还差：把 b1 的马、c1 的象出动，王车易位。"),
+                        WhyPart("接下来", "你 Nf3，它多半应 Nc6，你再 Bb5。"),
+                    ),
+                ),
+            )
+        }
+    }
+
     override fun dismissWhy() {
         _state.update { it.copy(why = null) }
     }
@@ -103,7 +123,8 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
     }
 
     companion object {
-        const val HINT_TEXT = "可以走 Nf3：先把能吃的子吃掉。"
+        const val HINT_TEXT = "走 Nf3"
+        const val HINT_WHY = "Nf3：先把能吃的子吃掉。"
     }
 }
 

@@ -76,6 +76,13 @@ class CoachUiTest {
         compose.onNodeWithTag("hint_more").assertDoesNotExist()
         assertEquals(1, coach.hintRequests, "点一次提示就该给出答案")
 
+        // 原因收在"为什么"按钮后面：点开是分段讲解（这一步 / 目标 / 接下来）
+        compose.onNodeWithTag("hint_why").performClick()
+        assertEquals(1, coach.hintWhyRequests)
+        compose.onNodeWithTag("why_section_0").assertTextEquals(TestCoachController.HINT_WHY)
+        compose.onNodeWithTag("why_section_2").assertIsDisplayed()
+        compose.onNodeWithTag("why_close").performClick()
+
         compose.onNodeWithTag("hint_close").performClick()
         compose.onNodeWithTag("hint_card").assertDoesNotExist()
     }

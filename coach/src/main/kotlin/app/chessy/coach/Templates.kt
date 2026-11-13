@@ -73,7 +73,15 @@ internal fun reasonText(fa: FullAnalysis): String {
         BestKind.MATE -> "$san：一步将杀！"
         BestKind.RESCUE -> {
             val (pre, type) = rescueSource(fa, fa.moveFacts.rescues[0])
-            "$san：救回你 $pre 的${type?.let(::zhName) ?: "子"}。"
+            val name = type?.let(::zhName) ?: "子"
+            val captured = fa.moveFacts.captured
+            when {
+                // 吃掉攻击者（或别的子）顺手解围
+                captured != null -> "$san：吃掉它的${zhName(captured)}，顺便保住你 $pre 的$name。"
+                // 被攻击的子自己走开
+                pre == fa.move.from.name -> "$san：你 $pre 的${name}正被攻击，把它撤到安全的格子。"
+                else -> "$san：保住你 $pre 的$name（它正被攻击，保护不够）。"
+            }
         }
         BestKind.DEFEND -> "$san：防住它的杀棋。"
         BestKind.CAPTURE_HANGING -> "$san：吃掉没有保护的${zhName(fa.moveFacts.captured!!)}。"
@@ -94,6 +102,12 @@ internal fun reasonText(fa: FullAnalysis): String {
             when {
                 target != null -> "$san：去攻击它 $target 的${nameAt(fa.after, target)}。"
                 fa.moveFacts.piece == PieceType.PAWN -> "$san：推兵，多占一点空间。"
+                fa.moveFacts.piece == PieceType.ROOK && fa.move.from.file != fa.move.to.file &&
+                    fa.after.pieces(fa.moveFacts.mover).none { (sq, p) -> p.type == PieceType.PAWN && sq.file == fa.move.to.file } ->
+                    "$san：把车放到 ${'a' + fa.move.to.file} 线，这条线上没有你的兵挡着，车能沿线施压。"
+                fa.moveFacts.piece == PieceType.KING && fa.move.to.file in listOf(0, 1, 6, 7) &&
+                    (fa.move.to.rank == 0 || fa.move.to.rank == 7) ->
+                    "$san：把王挪进角落，躲开以后可能的将军。"
                 else -> "$san：调整${zhName(fa.moveFacts.piece)}的位置。"
             }
         }

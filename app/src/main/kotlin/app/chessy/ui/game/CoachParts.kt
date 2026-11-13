@@ -484,9 +484,11 @@ fun HintCard(
     hint: HintView,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onWhy: () -> Unit = {},
     maxLines: Int = 2,
 ) {
     val p = chessyPalette()
+    val why = hint.why
     Surface(
         color = p.surface,
         shape = RoundedCornerShape(12.dp),
@@ -506,15 +508,32 @@ fun HintCard(
                 Icon(Icons.Filled.Lightbulb, null, Modifier.size(16.dp), tint = p.accent)
             }
             Spacer(Modifier.width(8.dp))
-            Text(
-                hint.text,
-                modifier = Modifier.weight(1f).padding(vertical = 2.dp).testTag("hint_text"),
-                color = p.textPrimary,
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-            )
+            run {
+                Text(
+                    hint.text,
+                    modifier = Modifier.weight(1f).padding(vertical = 2.dp).testTag("hint_text"),
+                    color = p.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 16.sp,
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (why != null) {
+                    Text(
+                        "为什么",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(p.accent.copy(alpha = 0.16f))
+                            .clickable(onClick = onWhy)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("hint_why"),
+                        color = p.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
             Box(
                 Modifier
                     .size(28.dp)
@@ -638,6 +657,32 @@ fun WhyPanelContent(why: WhyView, onClose: () -> Unit) {
                 Spacer(Modifier.width(9.dp))
                 Text("教练正在想…", color = p.textSecondary, fontSize = 12.sp)
             }
+        } else if (why.sections.isNotEmpty()) {
+            why.sections.forEachIndexed { i, part ->
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                Text(
+                    part.title,
+                    modifier = Modifier.testTag("why_section_title"),
+                    color = p.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    part.body,
+                    modifier = Modifier.testTag("why_section_$i"),
+                    color = p.textPrimary,
+                    fontSize = 13.sp,
+                    lineHeight = 21.sp,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (why.source == WhySource.ONLINE) "教练讲解（联网）" else "离线讲解",
+                modifier = Modifier.testTag("why_source"),
+                color = p.textTertiary,
+                fontSize = 10.sp,
+            )
         } else {
             Text(
                 why.text ?: "",

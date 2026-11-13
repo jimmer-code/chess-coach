@@ -162,7 +162,8 @@ class FakeCoachController(
             val legal = position.legalMoves()
             val best = legal.firstOrNull { position.isCapture(it) } ?: legal.firstOrNull()
             if (best != null) arrows += BoardArrow(best.from.name, best.to.name, MarkKind.HINT)
-            hint = HintView("可以走 ${best?.let { position.san(it) } ?: "—"}：先把能吃的子吃掉。", pending = false)
+            val san = best?.let { position.san(it) } ?: "—"
+            hint = HintView("走 $san", pending = false, why = "$san：先把能吃的子吃掉。")
         }
 
         var overlay = BoardOverlay(arrows = arrows, marks = marks)

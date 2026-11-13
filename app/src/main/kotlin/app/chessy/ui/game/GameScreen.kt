@@ -216,6 +216,7 @@ fun GameScreen(
                         onToggleOpening = { openingPanel = !openingPanel },
                         onHint = onHint,
                         onHintClose = onHintClose,
+                        onHintWhy = viewModel::askHintWhy,
                         onWhy = onWhy,
                     )
                 } else {
@@ -244,6 +245,7 @@ fun GameScreen(
                         onOpenOpening = { openingPanel = true },
                         onHint = onHint,
                         onHintClose = onHintClose,
+                        onHintWhy = viewModel::askHintWhy,
                         onWhy = onWhy,
                     )
                 }
@@ -358,6 +360,7 @@ private fun CompactGame(
     onOpenOpening: () -> Unit,
     onHint: () -> Unit,
     onHintClose: () -> Unit,
+    onHintWhy: () -> Unit,
     onWhy: (Int) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -382,6 +385,7 @@ private fun CompactGame(
                     onSettings = onSettings,
                     onDraw = onDraw.takeIf { state.phase != Phase.GAME_OVER },
                     drawPending = drawPending,
+                    onResign = onResign.takeIf { state.phase != Phase.GAME_OVER },
                 )
             }
         }
@@ -422,6 +426,7 @@ private fun CompactGame(
                 HintCard(
                     hint = hint,
                     onClose = onHintClose,
+                    onWhy = onHintWhy,
                     modifier = Modifier.fillMaxSize(),
                     maxLines = 3,
                 )
@@ -442,7 +447,6 @@ private fun CompactGame(
             hintEnabled = state.phase == Phase.HUMAN_TO_MOVE,
             onUndo = onUndo,
             onHint = onHint,
-            onResign = onResign,
             onRematch = onRematch,
             onShare = onShare,
             modifier = Modifier.padding(bottom = 4.dp).padding(horizontal = if (focus) 8.dp else 0.dp),
@@ -477,6 +481,7 @@ private fun WideGame(
     onToggleOpening: () -> Unit,
     onHint: () -> Unit,
     onHintClose: () -> Unit,
+    onHintWhy: () -> Unit,
     onWhy: (Int) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -533,6 +538,7 @@ private fun WideGame(
                             onSettings = onSettings,
                             onDraw = onDraw.takeIf { state.phase != Phase.GAME_OVER },
                             drawPending = drawPending,
+                            onResign = onResign.takeIf { state.phase != Phase.GAME_OVER },
                         )
                     }
                 }
@@ -544,6 +550,7 @@ private fun WideGame(
                         HintCard(
                             hint = coach.hint,
                             onClose = onHintClose,
+                            onWhy = onHintWhy,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             maxLines = 6,
                         )
@@ -593,6 +600,7 @@ private fun WideGame(
                             HintCard(
                                 hint = coach.hint,
                                 onClose = onHintClose,
+                                onWhy = onHintWhy,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 maxLines = 4,
                             )
@@ -632,7 +640,6 @@ private fun WideGame(
                     hintEnabled = state.phase == Phase.HUMAN_TO_MOVE,
                     onUndo = onUndo,
                     onHint = onHint,
-                    onResign = onResign,
                     onRematch = onRematch,
                     onShare = onShare,
                     vertical = focus,

@@ -74,7 +74,9 @@ class ChessyFlowTest {
     fun resignConfirmation_showsEndCard() {
         startGame()
 
-        compose.onNodeWithTag("btn_resign").performClick()
+        compose.onNodeWithTag("btn_resign").assertDoesNotExist()   // 底部只剩悔棋、提示
+        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithTag("menu_resign").performClick()
         compose.onNodeWithText("确定认输？").assertIsDisplayed()
         compose.onNodeWithTag("confirm_ok").performClick()
 

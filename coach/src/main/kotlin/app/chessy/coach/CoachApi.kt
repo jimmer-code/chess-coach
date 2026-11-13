@@ -235,3 +235,27 @@ object Explain {
     fun factsJson(fen: String, facts: List<Fact>, move: MoveFacts? = null): String =
         factsJsonText(fen, facts, move)
 }
+
+enum class GamePhase { OPENING, MIDDLEGAME, ENDGAME }
+
+data class WhySection(val title: String, val body: String)
+
+/** 提示的"为什么"：这一步 / 阶段和目标 / 接下来。 */
+data class HintInsight(val phase: GamePhase, val sections: List<WhySection>)
+
+object Insights {
+    /**
+     * [line] 是引擎主线（UCI，第一步就是提示的那步）；[win] 是走这步后轮走方的胜率（0..1）；
+     * [openingName]、[openingIdeas] 来自开局库（还在开局库里时给）。
+     */
+    fun hint(
+        fen: String,
+        line: List<String>,
+        win: Double,
+        mateIn: Int? = null,
+        openingName: String? = null,
+        openingIdeas: List<String> = emptyList(),
+    ): HintInsight = hintInsight(fen, line, win, mateIn, openingName, openingIdeas)
+
+    fun phase(fen: String, inBook: Boolean = false): GamePhase = phaseOf(app.chessy.core.Position.fromFen(fen), inBook)
+}

@@ -41,7 +41,7 @@ internal class Explainer(
         val active = endpoints.filter { it.apiKey.isNotBlank() }
         if (active.isEmpty()) return ExplainResult.Fallback("no_endpoint")
 
-        val systemPrompt = Prompts.system()
+        val systemPrompt = Prompts.system(request.style)
         val userPrompt = Prompts.user(request)
         val questionKey = sha256(systemPrompt + "\n" + userPrompt)
         val lock = locks.computeIfAbsent(questionKey) { Mutex() }
@@ -118,7 +118,7 @@ internal class Explainer(
         val text = raw.trim()
         val reason = when {
             text.isEmpty() -> "empty"
-            text.codePointCount(0, text.length) > MAX_CHARS -> "too_long"
+            text.codePointCount(0, text.length) > (if (request.style == ExplainStyle.PLAN) MAX_CHARS_PLAN else MAX_CHARS) -> "too_long"
             !SanGuard.isClean(text, request.allowedSan, allowedSquares(request)) -> "hallucination"
             else -> null
         }
@@ -188,6 +188,7 @@ internal class Explainer(
     companion object {
         private const val CACHE_LIMIT = 64
         private const val MAX_CHARS = 200
+        private const val MAX_CHARS_PLAN = 360
 
         private const val HEX = "0123456789abcdef"
 

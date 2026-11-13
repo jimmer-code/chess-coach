@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Handshake
@@ -61,7 +62,7 @@ import app.chessy.ui.common.ThinkingDots
 import app.chessy.ui.theme.MonoNumberStyle
 import app.chessy.ui.theme.chessyPalette
 
-/** 更多菜单：翻转棋盘、新对局、提和、导出 PGN、设置。提和从底部按钮行挪到这里。 */
+/** 更多菜单：翻转棋盘、新对局、提和、认输、导出 PGN、设置。提和、认输从底部按钮行挪到这里。 */
 @Composable
 fun GameOverflowMenu(
     expanded: Boolean,
@@ -72,6 +73,7 @@ fun GameOverflowMenu(
     onSettings: () -> Unit,
     onDraw: (() -> Unit)? = null,
     drawPending: Boolean = false,
+    onResign: (() -> Unit)? = null,
 ) {
     val p = chessyPalette()
     DropdownMenu(
@@ -96,6 +98,14 @@ fun GameOverflowMenu(
                 onClick = { onDismiss(); onDraw() },
                 enabled = !drawPending,
                 leadingIcon = { Icon(Icons.Filled.Handshake, null, Modifier.size(18.dp), tint = p.textSecondary) },
+            )
+        }
+        if (onResign != null) {
+            DropdownMenuItem(
+                text = { Text("认输", fontSize = 14.sp) },
+                onClick = { onDismiss(); onResign() },
+                modifier = Modifier.testTag("menu_resign"),
+                leadingIcon = { Icon(Icons.Filled.Flag, null, Modifier.size(18.dp), tint = p.textSecondary) },
             )
         }
         DropdownMenuItem(
@@ -192,7 +202,7 @@ fun MyBar(state: GameUiState, modifier: Modifier = Modifier, eval: EvalView? = n
     }
 }
 
-/** 底部按钮行。对局结束后换成"再来一局 / 分享"；提和在右上角更多菜单里。 */
+/** 底部按钮行：悔棋、提示。对局结束后换成"悔棋 / 再来一局 / 分享"；提和、认输在右上角更多菜单里。 */
 @Composable
 fun GameActionRow(
     state: GameUiState,
@@ -200,7 +210,6 @@ fun GameActionRow(
     hintEnabled: Boolean,
     onUndo: () -> Unit,
     onHint: () -> Unit,
-    onResign: () -> Unit,
     onRematch: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
@@ -241,12 +250,6 @@ fun GameActionRow(
                     leadingIcon = Icons.Filled.Lightbulb,
                 )
             }
-            PillButton(
-                text = "认输",
-                onClick = onResign,
-                modifier = each.testTag("btn_resign"),
-                height = 46.dp,
-            )
         }
     }
     if (vertical) {

@@ -1,5 +1,6 @@
 package app.chessy.coaching
 
+import app.chessy.maia.MaiaMove
 import app.chessy.FakeEngineHost
 import app.chessy.InMemoryGameStore
 import app.chessy.core.Color
@@ -376,6 +377,43 @@ class RealCoachControllerTest {
     // ---------- 提示（点一次给答案）----------
 
     @Test
+    fun `hint - near-equal move that humans find more easily comes first`() = runTest {
+        val engine = FakeCoachEngine()
+        val game = newGame(FakeEngineHost(preferred = listOf("e7e5")))
+        val coach = newCoach(game, engine)
+        val target = Position.START.play(Move.parseUci("e2e4")).play(Move.parseUci("e7e5")).fen()
+        engine.resultFor = { f ->
+            if (f == target) SfResult(
+                "g1f3",
+                listOf(
+                    SfLine(listOf("g1f3", "b8c6", "f1b5"), 40, null, 22),
+                    SfLine(listOf("b1c3", "g8f6"), 25, null, 22),     // 只差 1.4% 胜率
+                    SfLine(listOf("d1h5", "b8c6"), -180, null, 22),
+                ), 1_000_000, 800,
+            ) else sfResult("a2a3", 0)
+        }
+        game.newGame(config())
+        game.play("e2e4"); advanceUntilIdle()
+        // 你这个等级的人：Nc3 60%，Nf3 只有 10%
+        engine.maiaResult = MaiaResult(
+            listOf(MaiaMove("b1c3", 0.6f), MaiaMove("g1f3", 0.1f), MaiaMove("d1h5", 0.3f)), 0.4f, 0.2f, 0.4f,
+        )
+        coach.requestHint(); advanceUntilIdle()
+        val first = coach.state.value.hint!!
+        assertEquals("走 Nc3", first.text)
+        assertTrue("再点提示看引擎最优" in first.why!!, first.why)
+        coach.requestHint(); advanceUntilIdle()
+        assertEquals("引擎最优 2/2：Nf3", coach.state.value.hint!!.text)
+
+        // 差不多常见时不换：按引擎顺序
+        coach.dismissHint()
+        engine.maiaResult = MaiaResult(
+            listOf(MaiaMove("b1c3", 0.25f), MaiaMove("g1f3", 0.2f), MaiaMove("d1h5", 0.55f)), 0.4f, 0.2f, 0.4f,
+        )
+        game.play("g1f3"); advanceUntilIdle()
+    }
+
+    @Test
     fun `hint - one tap gives arrow and reason, more taps cycle good moves, auto dismiss`() = runTest {
         val engine = FakeCoachEngine()
         val game = newGame(FakeEngineHost(preferred = listOf("e7e5")))
@@ -397,18 +435,27 @@ class RealCoachControllerTest {
         assertEquals(Phase.HUMAN_TO_MOVE, game.state.value!!.phase)
         assertEquals(target, game.state.value!!.fen)
 
-        coach.requestHint()
+        coach.requestHint(); advanceUntilIdle()
         val st = coach.state.value
         val hint = st.hint!!
         assertFalse(hint.pending)
-        assertTrue("Nf3" in hint.text, "原因要提到 Nf3，实际 ${hint.text}")
+        assertEquals("走 Nf3", hint.text)
+        assertTrue(hint.why!!.startsWith("Nf3："), "原因要提到 Nf3，实际 ${hint.why}")
+        // "为什么"：离线分三段，第二段带阶段
+        coach.askHintWhy(); advanceUntilIdle()
+        val why = coach.state.value.why!!
+        assertEquals("为什么走 Nf3？", why.question)
+        assertTrue(why.sections.size >= 2, "该分段，实际 ${why.sections}")
+        assertTrue(why.sections[0].body.startsWith("Nf3："), why.sections[0].body)
+        assertTrue(why.sections[1].title.startsWith("开局"), why.sections[1].title)
+        coach.dismissWhy()
         assertTrue(st.overlay.arrows.any { it.kind == MarkKind.HINT && it.from == "g1" && it.to == "f3" },
             "该有 g1→f3 的 HINT 箭头，实际 ${st.overlay.arrows}")
         assertTrue(st.overlay.marks.none { it.kind == MarkKind.HINT })
-        // 提示不另跑 MultiPV，直接用后台分析
-        assertEquals(0, engine.calls.count { it.multiPv > 1 })
+        // 点提示时对当前局面跑一次 MultiPV 3（挑好想到的那步、轮换用）
+        assertEquals(1, engine.calls.count { it.multiPv == 3 })
 
-        // 再点：跑一次 MultiPV 3，换成另一个差不多好的走法（Qh5 差太多，不进候选）
+        // 再点：换成另一个差不多好的走法（Qh5 差太多，不进候选），不再重算
         coach.requestHint(); advanceUntilIdle()
         assertEquals(1, engine.calls.count { it.multiPv == 3 })
         val second = coach.state.value

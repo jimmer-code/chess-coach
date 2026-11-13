@@ -1,5 +1,8 @@
 package app.chessy.coaching
 
+import app.chessy.llm.ExplainStyle
+import app.chessy.game.WhyPart
+import app.chessy.coach.Insights
 import android.os.PowerManager
 import app.chessy.coach.EvalWords
 import app.chessy.coach.Explain
@@ -122,6 +125,13 @@ class RealCoachController(
     private var hintPlanFor: String? = null
     private var hintPlan: HintPlan? = null
     private var hintPrefix = ""
+    private var hintHead = ""
+    /** 当前提示那一步的引擎线（"为什么"讲接下来几步用）。 */
+    private var hintLine: SfLine? = null
+    private var hintMaiaFen: String? = null
+    private var hintMaia: MaiaResult? = null
+    private var hintMaiaReady = false
+    private var hintMaiaJob: Job? = null
     private var whyView: WhyView? = null
     private var whyJob: Job? = null
     private var ruleCardView: RuleCard? = null
@@ -166,6 +176,7 @@ class RealCoachController(
         ) return
         // 已经在显示提示：再点一次换一个好选择（要 MultiPV 3 的分析，第一次换的时候才算）。
         if (hintOn) hintCycle++ else hintOn = true
+        pumpHintMaia(g)
         pumpAnalyses()
         publish(g)
     }
@@ -219,6 +230,88 @@ class RealCoachController(
         }
     }
 
+    override fun askHintWhy() {
+        val g = game.state.value ?: return
+        if (!hintOn || g.phase != Phase.HUMAN_TO_MOVE) return
+        val plan = hintPlan(g) ?: return
+        val sf = hintLine ?: return
+        val fen = g.fen
+        val ucis = sf.moves.take(6)
+        val opening = runCatching { if (bookLoaded) OpeningBook.identify(keys) else null }.getOrNull()
+            ?.takeIf { (_, idx) -> keys.lastIndex - idx <= 2 }
+        val openingName = opening?.first?.let { listOfNotNull(it.familyZh, it.variationZh).joinToString(" · ") }
+        val ideas = opening?.first?.let { runCatching { OpeningBook.ideaCard(it) }.getOrNull()?.ideas }.orEmpty()
+        val insight = runCatching {
+            Insights.hint(fen, ucis, WinChance.fromLine(sf), sf.mateIn?.takeIf { it > 0 }, openingName, ideas)
+        }.getOrNull() ?: return
+        val parts = insight.sections.map { WhyPart(it.title, it.body) }.toMutableList()
+        // 轮换到备选时，"这一步"用提示卡上的那句（带"几乎只有这步好"之类的前缀）
+        if (plan.reason.isNotBlank() && hintCycle > 0) parts[0] = WhyPart(parts[0].title, plan.reason)
+        val san = hintHead.removePrefix("走 ").substringAfter("：")
+        val question = "为什么走 $san？"
+        val online = prefs.allowOnline
+        whyView = WhyView(
+            ply = g.moves.size, question = question, loading = online, text = null,
+            source = WhySource.OFFLINE, sections = if (online) emptyList() else parts,
+        )
+        publish(g)
+        whyJob?.cancel()
+        if (!online) return
+        val human = g.humanColor
+        whyJob = scope.launch {
+            val res = try {
+                withContext(compute) { llm.explain(hintWhyRequest(fen, ucis, question, parts, human)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ExplainResult.Fallback("offline")
+            }
+            val onlineParts = (res as? ExplainResult.Ok)?.let { parsePlanText(it.text, parts) }
+            whyView = WhyView(
+                ply = g.moves.size, question = question, loading = false, text = null,
+                source = if (onlineParts != null) WhySource.ONLINE else WhySource.OFFLINE,
+                sections = onlineParts ?: parts,
+            )
+            publish(game.state.value)
+        }
+    }
+
+    private fun hintWhyRequest(fen: String, ucis: List<String>, question: String, parts: List<WhyPart>, human: Color): ExplainRequest {
+        val sans = uciToSans(fen, ucis)
+        val facts = runCatching { Facts.of(fen) }.getOrDefault(emptyList())
+        val mf = ucis.firstOrNull()?.let { runCatching { MoveAnalyzer.analyze(fen, it) }.getOrNull() }
+        val reference = parts.joinToString("\n") { "${it.title}：${it.body.replace("\n", " ")}" }
+        return ExplainRequest(
+            fen = fen,
+            question = "$question\n参考讲解：\n$reference",
+            factsJson = Explain.factsJson(fen, facts, mf),
+            engineLines = listOf(sans.joinToString(" ")).filter { it.isNotBlank() },
+            allowedSan = sans.toSet(),
+            viewer = if (human == Color.WHITE) "white" else "black",
+            style = ExplainStyle.PLAN,
+        )
+    }
+
+    /** DeepSeek 按"这一步：/目标：/接下来："三行回答；拆不出至少两段就不用（退回离线）。目标段沿用离线的标题（带阶段）。 */
+    private fun parsePlanText(text: String, offline: List<WhyPart>): List<WhyPart>? {
+        val heads = listOf("这一步", "目标", "接下来")
+        val found = LinkedHashMap<String, String>()
+        for (raw in text.lines()) {
+            val line = raw.trim()
+            val head = heads.firstOrNull { line.startsWith("$it：") || line.startsWith("$it:") } ?: continue
+            found[head] = line.substring(head.length + 1).trim()
+        }
+        if (found.size < 2 || "目标" !in found) return null
+        return heads.mapNotNull { h ->
+            val body = found[h] ?: return@mapNotNull null
+            val title = when (h) {
+                "目标" -> offline.getOrNull(1)?.title ?: "你的目标"
+                else -> h
+            }
+            WhyPart(title, body)
+        }
+    }
+
     override fun dismissWhy() {
         whyJob?.cancel()
         whyView = null
@@ -254,6 +347,7 @@ class RealCoachController(
         analyzeJob?.cancel(); analyzeJob = null; analyzeKey = null
         branchesJob?.cancel(); branchesJob = null
         whyJob?.cancel(); whyJob = null
+        hintMaiaJob?.cancel(); hintMaiaJob = null; hintMaiaFen = null; hintMaia = null; hintMaiaReady = false
         gameId = -1L
         fens.clear(); keys.clear(); moveFacts.clear(); verdicts.clear()
         hintOn = false; hintCycle = 0; hintPlanFor = null; hintPlan = null
@@ -334,8 +428,8 @@ class RealCoachController(
         val nodes = if (hot) nodesPerPosition / 2 else nodesPerPosition
         val curKey = keys.lastOrNull() ?: return out
         out["$curKey#mpv1"] = SfTask(g.fen, nodes, 1)
-        // 第二次点提示起要几个候选：同一局面再跑一遍 MultiPV 3（节点数一样，三条线分着用）
-        if (hintOn && hintCycle > 0 && g.phase == Phase.HUMAN_TO_MOVE) {
+        // 点了提示就要几个候选：同一局面再跑一遍 MultiPV 3（节点数一样，三条线分着用），用来挑好想到的那步和轮换
+        if (hintOn && g.phase == Phase.HUMAN_TO_MOVE) {
             out["$curKey#mpv3"] = SfTask(g.fen, nodes, 3)
         }
         for (i in g.moves.indices) {
@@ -501,39 +595,97 @@ class RealCoachController(
 
     private fun hintPlan(g: GameUiState): HintPlan? {
         val curKey = keys.lastOrNull() ?: return null
-        // 第一次：直接用当前局面的后台分析（通常人方开始想时已经算好），一次给出答案
-        val a = cache["$curKey#mpv1"] ?: return null
-        val best = a.bestMove.ifEmpty { a.lines.firstOrNull()?.moves?.firstOrNull() } ?: return null
-        var move = best
-        var line = a.lines.firstOrNull()
+        val a = cache["$curKey#mpv1"]
+        val multi = cache["$curKey#mpv3"]
+        val severe = thermal >= PowerManager.THERMAL_STATUS_SEVERE
+        var move: String
+        var line: SfLine?
         var prefix = ""
-        if (hintCycle > 0) {
-            // 之后：在"差不多一样好"的几步之间轮换；MultiPV 3 还没算完就先等着
-            val multi = cache["$curKey#mpv3"] ?: return null
-            val good = goodCandidates(multi)
-            if (good.size <= 1) {
-                prefix = "几乎只有这步好，别的都吃亏。"
-                line = good.firstOrNull() ?: line
-                move = line?.moves?.firstOrNull() ?: best
-            } else {
-                val i = hintCycle % good.size
-                line = good[i]
-                move = line.moves.first()
-                prefix = if (i == 0) "最好（1/${good.size}）：" else "备选 ${i + 1}/${good.size}："
+        var friendlyNote = ""
+        if (multi == null || (!hintMaiaReady && !severe)) {
+            // MultiPV 3 / Maia 还没好：一般就等着（几百毫秒到一两秒）；手机太烫不再分析时退回后台的单线结果
+            if (!severe || a == null) return null
+            move = a.bestMove.ifEmpty { a.lines.firstOrNull()?.moves?.firstOrNull() } ?: return null
+            line = a.lines.firstOrNull()
+        } else {
+            val engineGood = goodCandidates(multi)
+            if (engineGood.isEmpty()) return null
+            // 几步差不多好时，先给你这个水平更容易想到的那步，引擎的冷门最优放到"再点一下"
+            val (good, friendly) = humanFirst(engineGood, hintMaia.takeIf { hintMaiaReady })
+            val i = hintCycle % good.size
+            line = good[i]
+            move = line.moves.first()
+            if (hintCycle > 0) {
+                prefix = when {
+                    good.size <= 1 -> "几乎只有这步好，别的都吃亏。"
+                    line === engineGood[0] && friendly -> "引擎最优 ${i + 1}/${good.size}："
+                    i == 0 -> if (friendly) "好想到的 1/${good.size}：" else "最好（1/${good.size}）："
+                    else -> "备选 ${i + 1}/${good.size}："
+                }
+            } else if (friendly) {
+                friendlyNote = "这步和引擎算的最优差不多好，但更容易想到；再点提示看引擎最优。"
             }
         }
-        val usedKey = "$curKey#$move#$prefix"
+        val usedKey = "$curKey#$move#$prefix#$friendlyNote"
         if (hintPlanFor == usedKey) return hintPlan
         val p = runCatching { Hints.plan(g.fen, move) }.getOrNull() ?: return null
         val mate = line?.mateIn?.takeIf { it > 0 }
         val reason = buildString {
-            append(prefix)
+            if (prefix.endsWith("。")) append(prefix)
             append(p.reason)
             if (mate != null) append(if (mate == 1) "" else "照着走下去 $mate 步之内能将死。")
+            append(friendlyNote)
         }
+        val san = runCatching { Position.fromFen(g.fen).san(Move.parseUci(move)) }.getOrDefault(move)
+        hintHead = if (prefix.endsWith("：")) "$prefix$san" else "走 $san"
         hintPlanFor = usedKey
+        hintLine = line?.takeIf { it.moves.firstOrNull() == move } ?: SfLine(listOf(move), null, null, depth = 0)
         hintPlan = p.copy(reason = reason)
         return hintPlan
+    }
+
+    /**
+     * 交叉验证（2026-11-13，Lichess 1000～1400 分实战局面）：引擎最优那步有约 18% 是 1200 分的人几乎不会走的冷门棋，
+     * 其中一半多旁边另有一步几乎一样好、普通人更容易想到的。这里把那步排到第一：
+     * 和最好那步胜率差 ≤ 3%、Maia（你的等级分）给的概率 ≥ 10% 且是最好那步的 3 倍以上。最好那步是将杀时不换。
+     */
+    private fun humanFirst(good: List<SfLine>, maia: MaiaResult?): Pair<List<SfLine>, Boolean> {
+        if (good.size < 2 || maia == null || maia.moves.isEmpty()) return good to false
+        val top = good[0]
+        if ((top.mateIn ?: 0) > 0) return good to false
+        val prob = maia.moves.associate { it.uci to it.prob }
+        val wTop = WinChance.fromLine(top)
+        val pTop = prob[top.moves.first()] ?: 0f
+        val pick = good.drop(1)
+            .filter { WinChance.fromLine(it) >= wTop - FRIENDLY_MAX_DROP }
+            .maxByOrNull { prob[it.moves.first()] ?: 0f } ?: return good to false
+        val pPick = prob[pick.moves.first()] ?: 0f
+        if (pPick < FRIENDLY_MIN_PROB || pPick < FRIENDLY_RATIO * pTop) return good to false
+        return (listOf(pick) + good.filter { it !== pick }) to true
+    }
+
+    /** 提示用的 Maia 概率（你的等级分），每个局面算一次。 */
+    private fun pumpHintMaia(g: GameUiState) {
+        if (hintMaiaFen == g.fen) return
+        hintMaiaJob?.cancel()
+        hintMaiaFen = g.fen
+        hintMaia = null
+        hintMaiaReady = false
+        val fen = g.fen
+        val history = fens.toList()
+        val oppoElo = g.opponent.elo
+        hintMaiaJob = scope.launch {
+            val res = runCatching {
+                if (!engine.awaitReady()) null
+                else withContext(compute) {
+                    engine.predict(history, Position.fromFen(fen).legalMoves().map { it.uci() }, humanElo, oppoElo)
+                }
+            }.getOrNull()
+            if (hintMaiaFen != fen) return@launch
+            hintMaia = res          // 算不出来就按引擎顺序
+            hintMaiaReady = true
+            publish(game.state.value)
+        }
     }
 
     /**
@@ -758,7 +910,7 @@ class RealCoachController(
                     runCatching { Move.parseUci(plan.bestUci) }.getOrNull()?.let {
                         arrows += BoardArrow(it.from.name, it.to.name, MarkKind.HINT)
                     }
-                    HintView(plan.reason, pending = false)
+                    HintView(hintHead, pending = false, why = plan.reason)
                 }
                 severe -> HintView(TOO_HOT, pending = false)
                 else -> HintView(STILL_THINKING, pending = true)
@@ -817,6 +969,9 @@ class RealCoachController(
 
     private companion object {
         /** 温控 SEVERE（或还没有任何分析结果）时第 1 级提示的通用提问。 */
+        private const val FRIENDLY_MAX_DROP = 0.03
+        private const val FRIENDLY_MIN_PROB = 0.10f
+        private const val FRIENDLY_RATIO = 3f
         const val TOO_HOT = "手机有点烫，教练先歇一会儿，这步自己想想。"
         const val STILL_THINKING = "教练还在想，稍等……"
         val BAD_VERDICTS = setOf(MoveVerdict.INACCURACY, MoveVerdict.MISTAKE, MoveVerdict.BLUNDER)
