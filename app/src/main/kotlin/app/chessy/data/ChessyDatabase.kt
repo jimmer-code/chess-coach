@@ -7,6 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import android.content.Context
 
 @Dao
@@ -52,18 +54,75 @@ interface OpeningDao {
     suspend fun prune()
 }
 
+/** 练习模式的存档（题目分、做题记录、错题本、每日 10 题）。 */
+@Dao
+interface PracticeDao {
+    @Query("SELECT * FROM puzzle_rating WHERE id = 1")
+    suspend fun skill(): PuzzleRatingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putSkill(entity: PuzzleRatingEntity)
+
+    @Query("SELECT * FROM puzzle_attempts")
+    suspend fun attempts(): List<PuzzleAttemptEntity>
+
+    /** 只记第一次做的结果：同 id 已有时不动。 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAttempt(entity: PuzzleAttemptEntity): Long
+
+    @Query("SELECT * FROM review_items")
+    suspend fun reviews(): List<ReviewItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReview(entity: ReviewItemEntity)
+
+    @Query("DELETE FROM review_items WHERE puzzleId = :puzzleId")
+    suspend fun deleteReview(puzzleId: String)
+
+    @Query("SELECT * FROM daily_sets WHERE date = :date")
+    suspend fun dailySet(date: String): DailySetEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putDailySet(entity: DailySetEntity)
+}
+
 @Database(
-    entities = [GameEntity::class, RatingEntity::class, OpeningRecordEntity::class],
-    version = 1,
+    entities = [
+        GameEntity::class, RatingEntity::class, OpeningRecordEntity::class,
+        PuzzleRatingEntity::class, PuzzleAttemptEntity::class, ReviewItemEntity::class, DailySetEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 abstract class ChessyDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
     abstract fun ratingDao(): RatingDao
     abstract fun openingDao(): OpeningDao
+    abstract fun practiceDao(): PracticeDao
 
     companion object {
         private const val NAME = "chessy.db"
+
+        /**
+         * 1 → 2：练习模式加 4 张表（puzzle_rating / puzzle_attempts / review_items / daily_sets），
+         * 只加表不动旧数据（Jimmy 手机里有对局存档和等级分，不能 destructive）。
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `puzzle_rating` (`id` INTEGER NOT NULL, `rating` INTEGER NOT NULL, `ratedCount` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `puzzle_attempts` (`puzzleId` TEXT NOT NULL, `phase` INTEGER NOT NULL, `themes` TEXT NOT NULL, `family` TEXT, `solved` INTEGER NOT NULL, `rated` INTEGER NOT NULL, `at` INTEGER NOT NULL, `day` TEXT NOT NULL, PRIMARY KEY(`puzzleId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `review_items` (`puzzleId` TEXT NOT NULL, `stage` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `fen` TEXT NOT NULL, `moves` TEXT NOT NULL, `rating` INTEGER NOT NULL, `phase` INTEGER NOT NULL, `themes` TEXT NOT NULL, `opening` TEXT, PRIMARY KEY(`puzzleId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `daily_sets` (`date` TEXT NOT NULL, `ids` TEXT NOT NULL, `doneCount` INTEGER NOT NULL, PRIMARY KEY(`date`))"
+                )
+            }
+        }
 
         @Volatile
         private var instance: ChessyDatabase? = null
@@ -72,6 +131,7 @@ abstract class ChessyDatabase : RoomDatabase() {
             instance?.let { return it }
             return synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, ChessyDatabase::class.java, NAME)
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { instance = it }
             }

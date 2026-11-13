@@ -61,3 +61,65 @@ data class OpeningRecordEntity(
     val uci: String,
     val createdAt: Long,
 )
+
+/** 题目分（练习模式，和对局分分开），单行（id 固定 1）。首次读时用 player_rating 初始化。 */
+@Entity(tableName = "puzzle_rating")
+data class PuzzleRatingEntity(
+    @PrimaryKey val id: Int = 1,
+    val rating: Int,
+    /** 已计分的题数（< 20 时 K=40 定级中）。 */
+    val ratedCount: Int,
+)
+
+/**
+ * 做题记录：每道题**第一次做**的结果（puzzleId 主键，重复做不覆盖）。
+ * 用来排除做过的题、统计"做对过几道"和"今天做了几道"。
+ */
+@Entity(tableName = "puzzle_attempts")
+data class PuzzleAttemptEntity(
+    @PrimaryKey val puzzleId: String,
+    val phase: Int,                 // PuzzlePhase.ordinal
+    /** 这道题自己的主题键（空格分隔），分类统计"做对过几道"用。 */
+    val themes: String,
+    /** 开局大类（opening 的第一个 tag）；非开局题为 null。 */
+    val family: String?,
+    val solved: Boolean,
+    /** 这次做题是否计了题目分。 */
+    val rated: Boolean,
+    val at: Long,
+    /** 本地日期 yyyy-MM-dd，"今天做了几道"按它统计。 */
+    val day: String,
+)
+
+/**
+ * 错题本一项：带整道题的数据（fen/moves/rating/phase/themes），
+ * 这样⑥复盘题（不在题库里）以后也能放进来复习。
+ */
+@Entity(tableName = "review_items")
+data class ReviewItemEntity(
+    @PrimaryKey val puzzleId: String,
+    /** ReviewSchedule.INTERVAL_DAYS 的下标，0..3。 */
+    val stage: Int,
+    /** 到期时间（epoch 毫秒）。 */
+    val dueAt: Long,
+    val fen: String,
+    /** UCI，空格分隔；第一步是对方的。 */
+    val moves: String,
+    val rating: Int,
+    val phase: Int,
+    /** 主题键，空格分隔。 */
+    val themes: String,
+    /** OpeningTags，空格分隔；没有时为 null。 */
+    val opening: String?,
+)
+
+/** 每日 10 题：按本地日期固定当天的题目 id 和完成数。 */
+@Entity(tableName = "daily_sets")
+data class DailySetEntity(
+    /** 本地日期 yyyy-MM-dd。 */
+    @PrimaryKey val date: String,
+    /** 当天的题目 id，空格分隔（开局 2、中局 5、残局 3）。 */
+    val ids: String,
+    /** 已完成数（0..ids 数量）；做完一道 +1。 */
+    val doneCount: Int,
+)
