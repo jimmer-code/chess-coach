@@ -8,6 +8,6 @@ dependencyResolutionManagement {
 rootProject.name = "Chessy"
 
 // Pure Kotlin (JVM) modules
-include(":core-chess", ":openings", ":coach", ":llm")
+include(":core-chess", ":openings", ":coach", ":llm", ":puzzles")
 // Android modules
 include(":engine-maia", ":engine-sf", ":app")

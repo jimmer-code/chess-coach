@@ -11,6 +11,8 @@ import app.chessy.game.GameController
 import app.chessy.game.RealGameController
 import app.chessy.llm.LlmClient
 import app.chessy.llm.LlmEndpoint
+import app.chessy.practice.FakePracticeController
+import app.chessy.practice.PracticeController
 import app.chessy.update.AppUpdater
 import java.io.File
 
@@ -24,6 +26,7 @@ object AppGraph {
     @Volatile private var controller: GameController? = null
     @Volatile private var coach: CoachController? = null
     @Volatile private var appUpdater: AppUpdater? = null
+    @Volatile private var practice: PracticeController? = null
 
     /** 在线更新（单例，启动时静默检查一次）。 */
     fun updater(context: Context): AppUpdater {
@@ -85,6 +88,14 @@ object AppGraph {
                     rules = PrefsRuleCardStore(app),
                 )
             }.also { coach = it }
+        }
+    }
+
+    /** 练习控制器单例（PLAN ⑧）。现在返回假控制器，T-17 换成真实实现。必须在主线程首次调用。 */
+    fun practiceController(context: Context): PracticeController {
+        practice?.let { return it }
+        return synchronized(this) {
+            practice ?: FakePracticeController().also { practice = it }
         }
     }
 }

@@ -66,6 +66,7 @@ dependencies {
     implementation(project(":openings"))
     implementation(project(":coach"))
     implementation(project(":llm"))
+    implementation(project(":puzzles"))
     implementation(project(":engine-maia"))
     implementation(project(":engine-sf"))
 

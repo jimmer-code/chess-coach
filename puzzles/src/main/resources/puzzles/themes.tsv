@@ -1,0 +1,75 @@
+# Lichess 谜题主题键 → 中文名 → 英文（Claude 维护）。来源：lichess-org/lila translation/source/puzzleTheme.xml
+key	zh	en
+advancedPawn	挺进的兵	advanced pawn
+advantage	取得优势	advantage
+anastasiaMate	阿纳斯塔西娅杀	Anastasia's mate
+arabianMate	阿拉伯杀	Arabian mate
+attackingF2F7	进攻 f2 / f7	attacking f2 or f7
+attraction	引入	attraction
+backRankMate	底线杀	back rank mate
+balestraMate	弩弓杀	balestra mate
+bishopEndgame	象残局	bishop endgame
+blindSwineMate	盲猪杀	blind swine mate
+bodenMate	博登杀	Boden's mate
+capturingDefender	吃掉防守子	capture the defender
+castling	王车易位	castling
+clearance	腾挪	clearance
+collinearMove	同线着法	collinear move
+cornerMate	角落杀	corner mate
+crushing	大优	crushing
+defensiveMove	防守	defensive move
+deflection	引离	deflection
+discoveredAttack	闪击	discovered attack
+discoveredCheck	闪将	discovered check
+doubleBishopMate	双象杀	double bishop mate
+doubleCheck	双将	double check
+dovetailMate	燕尾杀	dovetail mate
+endgame	残局	endgame
+enPassant	吃过路兵	en passant
+epauletteMate	肩章杀	epaulette mate
+equality	保住均势	equality
+exposedKing	暴露的王	exposed king
+fork	双击	fork
+hangingPiece	白送的子	hanging piece
+hookMate	钩子杀	hook mate
+interference	阻断	interference
+intermezzo	中间着	intermezzo
+killBoxMate	杀箱杀	kill box mate
+kingsideAttack	王翼进攻	kingside attack
+knightEndgame	马残局	knight endgame
+long	长题	long puzzle
+master	大师对局	master game
+masterVsMaster	大师对大师	master vs master
+mate	将杀	checkmate
+mateIn1	一步杀	mate in 1
+mateIn2	两步杀	mate in 2
+mateIn3	三步杀	mate in 3
+mateIn4	四步杀	mate in 4
+mateIn5	五步以上杀	mate in 5 or more
+middlegame	中局	middlegame
+morphysMate	莫菲杀	Morphy's mate
+oneMove	一步题	one move
+opening	开局	opening
+operaMate	歌剧院杀	opera mate
+pawnEndgame	兵残局	pawn endgame
+pillsburysMate	皮尔斯伯里杀	Pillsbury's mate
+pin	牵制	pin
+promotion	升变	promotion
+queenEndgame	后残局	queen endgame
+queenRookEndgame	后车残局	queen and rook endgame
+queensideAttack	后翼进攻	queenside attack
+quietMove	安静的一步	quiet move
+rookEndgame	车残局	rook endgame
+sacrifice	弃子	sacrifice
+short	短题	short puzzle
+skewer	串击	skewer
+smotheredMate	闷杀	smothered mate
+superGM	超级大师对局	super GM game
+swallowstailMate	燕尾式杀	swallow's tail mate
+trappedPiece	困住的子	trapped piece
+triangleMate	三角杀	triangle mate
+underPromotion	升变成后以外的子	underpromotion
+veryLong	很长的题	very long puzzle
+vukovicMate	武科维奇杀	Vuković mate
+xRayAttack	X 光攻击	x-ray attack
+zugzwang	逼着	zugzwang
