@@ -42,6 +42,10 @@ import app.chessy.practice.FakePracticeController
 import app.chessy.practice.PracticeController
 import app.chessy.practice.PracticeMode
 import app.chessy.practice.PuzzleStatus
+import app.chessy.practice.FakeOpeningDrillController
+import app.chessy.practice.OpeningDrillController
+import app.chessy.practice.OpeningDrillStatus
+import app.chessy.openings.OpeningTree
 import app.chessy.ui.practice.PracticeRoutes
 import app.chessy.ui.settings.NewGamePrefs
 import app.chessy.ui.settings.SettingsRepository
@@ -539,6 +543,69 @@ class ScreenshotHarness {
         }
     }
 
+    // ---------- P2 开局路线训练 ----------
+
+    @Test(timeout = 120_000)
+    fun openingRoutes_light() = capture(
+        "opening_routes_light", PracticeRoutes.OPENING_LIST,
+        openingDrill = FakeOpeningDrillController(),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun openingRoutes_dark() = capture(
+        "opening_routes_dark", PracticeRoutes.OPENING_LIST,
+        openingDrill = FakeOpeningDrillController(),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun openingDrillYourTurn_light() = openingDrillShot("opening_drill_your_turn_light", SkinMode.WOOD) { }
+
+    @Test(timeout = 120_000)
+    fun openingDrillWrong_dark() = openingDrillShot("opening_drill_wrong_dark", SkinMode.DARK) { c ->
+        c.play("d2d4")
+        compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.WRONG }
+    }
+
+    @Test(timeout = 120_000)
+    fun openingDrillFinished_light() = openingDrillShot("opening_drill_finished_light", SkinMode.WOOD) { c ->
+        repeat(10) {
+            if (c.state.value.status == OpeningDrillStatus.YOUR_TURN) c.showCommonMove()
+        }
+        compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.FINISHED }
+    }
+
+    @Test(timeout = 300_000)
+    fun realDrillFlow() {
+        val treeStarted = System.nanoTime()
+        OpeningTree.load()
+        println("OPENING_TREE_LOAD_MS ${(System.nanoTime() - treeStarted) / 1_000_000.0}")
+        var opening: OpeningDrillController? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            opening = app.chessy.AppGraph.openingDrillController(context)
+        }
+        val controller = opening!!
+        val routeId = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -"
+        capture(
+            "real_drill_wrong", PracticeRoutes.openingDrill(routeId), openingDrill = controller,
+            actions = { rule ->
+                rule.waitUntil(60_000) { controller.state.value.status == OpeningDrillStatus.YOUR_TURN }
+                val judgeStarted = System.nanoTime()
+                rule.runOnIdle { controller.play("d2d4") }
+                rule.waitUntil(180_000) { controller.state.value.status == OpeningDrillStatus.WRONG }
+                println("OPENING_DRILL_JUDGE_MS ${(System.nanoTime() - judgeStarted) / 1_000_000.0}")
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.WOOD)
+            ScriptedController()
+        }
+    }
+
     // ---------- 渲染 + 截图 ----------
 
     /**
@@ -604,6 +671,7 @@ class ScreenshotHarness {
         route: String = Routes.HOME,
         coach: CoachUiState? = null,
         practice: PracticeController? = null,
+        openingDrill: OpeningDrillController? = null,
         actions: (ComposeTestRule) -> Unit = {},
         setup: (SettingsRepository) -> GameController,
     ) {
@@ -618,6 +686,7 @@ class ScreenshotHarness {
                 startRoute = route,
                 coach = coachController,
                 practice = practice,
+                openingDrill = openingDrill,
             )
         }
         compose.waitForIdle()
@@ -636,6 +705,18 @@ class ScreenshotHarness {
         val boards = compose.onAllNodesWithTag("board").fetchSemanticsNodes()
         if (boards.isNotEmpty()) {
             println("BOARD ${name}_$suffix ${boards.first().size.width}x${boards.first().size.height}")
+        }
+    }
+
+    private fun openingDrillShot(name: String, skin: SkinMode, action: (OpeningDrillController) -> Unit) {
+        val controller = FakeOpeningDrillController()
+        val routeId = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -"
+        capture(name, PracticeRoutes.openingDrill(routeId), openingDrill = controller, actions = {
+            it.waitUntil(10_000) { controller.state.value.status == OpeningDrillStatus.YOUR_TURN }
+            action(controller)
+        }) { repo ->
+            repo.applyTheme(skin)
+            ScriptedController()
         }
     }
 

@@ -123,3 +123,15 @@ data class DailySetEntity(
     /** 已完成数（0..ids 数量）；做完一道 +1。 */
     val doneCount: Int,
 )
+
+/** 开局路线训练进度，一条路线一个主键。 */
+@Entity(tableName = "opening_drills")
+data class OpeningDrillEntity(
+    @PrimaryKey val routeId: String,
+    val stage: Int,
+    val dueAt: Long,
+    val runs: Int,
+    val cleanRuns: Int,
+    val lastAt: Long,
+    val mastered: Boolean,
+)

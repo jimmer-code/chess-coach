@@ -50,6 +50,7 @@ import app.chessy.practice.PracticeEntry
 import app.chessy.practice.PracticeHome
 import app.chessy.practice.PracticeMode
 import app.chessy.practice.PracticeSection
+import app.chessy.practice.OpeningDrillHome
 import app.chessy.puzzles.PuzzlePhase
 import app.chessy.ui.common.ChessyIconButton
 import app.chessy.ui.theme.MonoNumberStyle
@@ -68,6 +69,8 @@ fun PracticeScreen(
     controller: PracticeController,
     onBack: () -> Unit,
     onStart: (PracticeMode) -> Unit,
+    openingHome: OpeningDrillHome? = null,
+    onOpeningRoutes: () -> Unit = {},
 ) {
     val home by controller.home.collectAsStateWithLifecycle()
     // 每次进入（含从做题页返回）重新统计分数、到期错题和各分类的进度。
@@ -77,7 +80,7 @@ fun PracticeScreen(
     Box(Modifier.fillMaxSize().background(p.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp && maxWidth > maxHeight
-            if (wide) WidePractice(home, onBack, onStart) else CompactPractice(home, onBack, onStart)
+            if (wide) WidePractice(home, onBack, onStart, openingHome, onOpeningRoutes) else CompactPractice(home, onBack, onStart, openingHome, onOpeningRoutes)
         }
     }
 }
@@ -87,6 +90,8 @@ private fun CompactPractice(
     home: PracticeHome,
     onBack: () -> Unit,
     onStart: (PracticeMode) -> Unit,
+    openingHome: OpeningDrillHome?,
+    onOpeningRoutes: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().testTag("practice_screen")) {
         PracticeTopBar(onBack)
@@ -99,6 +104,8 @@ private fun CompactPractice(
         ) {
             ScoreHeader(home)
             Spacer(Modifier.height(14.dp))
+            OpeningTrainingCard(openingHome, Modifier.fillMaxWidth().height(104.dp), onOpeningRoutes)
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DailyCard(home, Modifier.weight(1f).height(118.dp), onStart)
                 ReviewCard(home, Modifier.weight(1f).height(118.dp), onStart)
@@ -115,6 +122,8 @@ private fun WidePractice(
     home: PracticeHome,
     onBack: () -> Unit,
     onStart: (PracticeMode) -> Unit,
+    openingHome: OpeningDrillHome?,
+    onOpeningRoutes: () -> Unit,
 ) {
     Row(Modifier.fillMaxSize().testTag("practice_screen").padding(horizontal = 20.dp, vertical = 12.dp)) {
         Column(Modifier.width(300.dp).fillMaxHeight()) {
@@ -122,6 +131,8 @@ private fun WidePractice(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 ScoreHeader(home, big = true)
                 Spacer(Modifier.height(16.dp))
+                OpeningTrainingCard(openingHome, Modifier.fillMaxWidth().height(98.dp), onOpeningRoutes)
+                Spacer(Modifier.height(12.dp))
                 DailyCard(home, Modifier.fillMaxWidth().height(108.dp), onStart)
                 Spacer(Modifier.height(12.dp))
                 ReviewCard(home, Modifier.fillMaxWidth().height(108.dp), onStart)
@@ -241,6 +252,33 @@ private fun DailyCard(home: PracticeHome, modifier: Modifier, onStart: (Practice
             )
             Spacer(Modifier.weight(1f))
             ThinBar(fraction, p.accent)
+        }
+    }
+}
+
+@Composable
+private fun OpeningTrainingCard(home: OpeningDrillHome?, modifier: Modifier, onClick: () -> Unit) {
+    val p = chessyPalette()
+    val due = home?.dueCount ?: 0
+    val trained = home?.trainedCount ?: 0
+    Surface(
+        color = p.raised,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp,
+        modifier = modifier
+            .border(1.dp, p.hairline, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag("practice_opening_routes"),
+    ) {
+        Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("路线训练", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(if (due > 0) "$due 条到期" else "已练 $trained 条", color = if (due > 0) p.accent else p.textSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(3.dp))
+                Text("凭记忆走出开局路线", color = p.textTertiary, fontSize = 10.sp)
+            }
+            Text("›", color = p.textTertiary, fontSize = 18.sp)
         }
     }
 }

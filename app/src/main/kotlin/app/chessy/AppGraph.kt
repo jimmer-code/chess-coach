@@ -6,6 +6,7 @@ import app.chessy.coaching.RealCoachController
 import app.chessy.data.ChessyDatabase
 import app.chessy.data.RoomGameStore
 import app.chessy.data.RoomPracticeStore
+import app.chessy.data.RoomOpeningDrillStore
 import app.chessy.engine.EngineHub
 import app.chessy.game.CoachController
 import app.chessy.game.GameController
@@ -16,6 +17,13 @@ import app.chessy.practice.PracticeController
 import app.chessy.practice.RealPracticeController
 import app.chessy.practice.SfPuzzleJudger
 import app.chessy.practice.SqlitePuzzleBank
+import app.chessy.practice.OpeningDrillController
+import app.chessy.practice.RealOpeningDrillController
+import app.chessy.practice.OpeningDrillMaia
+import app.chessy.practice.OpeningDrillJudger
+import app.chessy.practice.OpeningJudgeResult
+import app.chessy.openings.OpeningTree
+import app.chessy.core.Position
 import app.chessy.update.AppUpdater
 import java.io.File
 
@@ -30,6 +38,7 @@ object AppGraph {
     @Volatile private var coach: CoachController? = null
     @Volatile private var appUpdater: AppUpdater? = null
     @Volatile private var practice: PracticeController? = null
+    @Volatile private var openingDrill: OpeningDrillController? = null
 
     /** 在线更新（单例，启动时静默检查一次）。 */
     fun updater(context: Context): AppUpdater {
@@ -107,6 +116,37 @@ object AppGraph {
                     judger = SfPuzzleJudger(engine(app)),
                 )
             }.also { practice = it }
+        }
+    }
+
+    /** P2 开局路线训练控制器单例，首次调用必须在主线程。 */
+    fun openingDrillController(context: Context): OpeningDrillController {
+        openingDrill?.let { return it }
+        return synchronized(this) {
+            openingDrill ?: run {
+                val app = context.applicationContext
+                val db = ChessyDatabase.get(app)
+                val engine = engine(app)
+                val sfJudger = SfPuzzleJudger(engine, nodes = 300_000L)
+                RealOpeningDrillController(
+                    tree = OpeningTree.load(),
+                    store = RoomOpeningDrillStore(db),
+                    maia = object : OpeningDrillMaia {
+                        override suspend fun weights(positionKey: String, candidates: List<String>, rating: Int): Map<String, Double> {
+                            val fen = "$positionKey 0 1"
+                            val pos = Position.fromFen(fen)
+                            val result = engine.predict(listOf(fen), pos.legalMoves().map { it.uci() }, rating, rating)
+                            return result.moves.filter { it.uci in candidates }.associate { it.uci to it.prob.toDouble() }
+                        }
+                    },
+                    judger = object : OpeningDrillJudger {
+                        override suspend fun judge(positionKey: String, answer: String, played: String): OpeningJudgeResult? {
+                            val pair = sfJudger.judge("$positionKey 0 1", answer, played) ?: return null
+                            return OpeningJudgeResult(pair.first.win, pair.second.win, pair.second.bestReply)
+                        }
+                    },
+                )
+            }.also { openingDrill = it }
         }
     }
 }

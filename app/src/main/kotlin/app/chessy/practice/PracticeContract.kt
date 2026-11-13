@@ -82,6 +82,9 @@ data class PracticeHome(
     val dueReviews: Int = 0,
     /** 错题本总题数（含没到期的）。 */
     val reviewTotal: Int = 0,
+    /** P2 开局路线训练统计。 */
+    val openingDue: Int = 0,
+    val openingTrained: Int = 0,
     /** 开局、中局、残局三节，顺序固定。 */
     val sections: List<PracticeSection> = emptyList(),
 )
