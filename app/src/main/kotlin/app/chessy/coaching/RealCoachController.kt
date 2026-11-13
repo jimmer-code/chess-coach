@@ -136,6 +136,8 @@ class RealCoachController(
     private var walkView: WalkView? = null
     private var walkFen: String? = null
     private var whyView: WhyView? = null
+    /** 对方走完后先不剧透威胁；点了"为什么"才在这个局面（FEN）上画出威胁、挂着的子。 */
+    private var threatRevealFen: String? = null
     private var whyJob: Job? = null
     private var ruleCardView: RuleCard? = null
 
@@ -195,6 +197,12 @@ class RealCoachController(
         if (g.config.assist == AssistLevel.OFF) return
         val rec = g.moves.getOrNull(ply) ?: return
         val fenBefore = fens.getOrNull(ply) ?: return
+        // 对方刚走的这步：第一次点"为什么"先在棋盘上揭晓威胁，再点才是详细讲解
+        if (!rec.byHuman && ply == g.moves.lastIndex && g.phase == Phase.HUMAN_TO_MOVE && threatRevealFen != g.fen) {
+            threatRevealFen = g.fen
+            publish(g)
+            return
+        }
         val question = when {
             !rec.byHuman -> "它走 ${rec.san} 想干什么？"
             verdicts[ply] in BAD_VERDICTS -> "为什么 ${rec.san} 不好？"
@@ -313,7 +321,7 @@ class RealCoachController(
         gameId = -1L
         fens.clear(); keys.clear(); moveFacts.clear(); verdicts.clear()
         hintOn = false; hintCycle = 0; hintPlanFor = null; hintPlan = null
-        whyView = null; ruleCardView = null
+        whyView = null; ruleCardView = null; threatRevealFen = null
         lastOpening = null; branchesDone = null; branchesView = emptyList()
     }
 
@@ -488,7 +496,7 @@ class RealCoachController(
 
     // ---------- 气泡 ----------
 
-    private fun bubbleFor(g: GameUiState, human: Color, curFacts: List<Fact>): CoachBubble? {
+    private fun bubbleFor(g: GameUiState, human: Color, curFacts: List<Fact>, revealed: Boolean): CoachBubble? {
         val last = g.moves.lastOrNull() ?: return null
         val i = g.moves.lastIndex
         val fenBefore = fens.getOrNull(i) ?: return null
@@ -504,8 +512,14 @@ class RealCoachController(
                 }
             }
             val hanging = curFacts.any { it.kind == FactKind.HANGING && it.side == human.opposite }
-            val text = Explain.opponentMove(fenBefore, last.uci, human).firstOrNull() ?: return null
             val tone = if (threats.isNotEmpty() || hanging) BubbleTone.WARN else BubbleTone.INFO
+            if (!revealed) {
+                // 不说威胁是什么，让你自己先想；"适度"档只在有危险时出这句（WARN 色就是提醒）
+                val moved = runCatching { Insights.moveWords(fenBefore, last.uci) }.getOrNull() ?: return null
+                val quietTone = if (g.config.assist == AssistLevel.MODERATE) tone else BubbleTone.INFO
+                return CoachBubble("它走了$moved。$OPP_THINK", quietTone, i)
+            }
+            val text = Explain.opponentMove(fenBefore, last.uci, human).firstOrNull() ?: return null
             return CoachBubble(text, tone, i)
         }
         val v = verdicts[i] ?: return null
@@ -834,12 +848,14 @@ class RealCoachController(
         fillVerdicts(g, human)
 
         val eval = if (severe) null else evalView(g, human)
-        var bubble = bubbleFor(g, human, curFacts)
+        val revealed = humanToMove && threatRevealFen == g.fen
+        var bubble = bubbleFor(g, human, curFacts, revealed)
 
         val arrows = ArrayList<BoardArrow>()
         val marks = ArrayList<SquareMark>()
-        // 对手上一步的新威胁 → THREAT 箭头（最多 3 条）；对手思考时一个箭头都不画
-        if (humanToMove) {
+        // 对手上一步的新威胁 → THREAT 箭头（最多 3 条）。默认不画，点了"为什么"才画（Jimmy 2026-11-13：
+        // 直接画出来就不用自己想了）；对手思考时一个箭头都不画
+        if (revealed) {
             val last = g.moves.lastOrNull()
             if (last != null && !last.byHuman) {
                 var count = 0
@@ -853,12 +869,12 @@ class RealCoachController(
                 }
             }
         }
-        // 挂着的子：你的 DANGER 脉动（任何时候都画），对方的 CHANCE（只在轮到你时画）
-        for (f in curFacts) {
+        // 挂着的子：你的 DANGER 脉动、对方的 CHANCE，同样点了"为什么"才画
+        if (revealed) for (f in curFacts) {
             if (f.kind != FactKind.HANGING || f.squares.isEmpty()) continue
             if (f.side == human.opposite) {
                 marks += SquareMark(f.squares[0], MarkKind.DANGER, pulse = true)
-            } else if (humanToMove) {
+            } else {
                 marks += SquareMark(f.squares[0], MarkKind.CHANCE)
             }
         }
@@ -937,6 +953,7 @@ class RealCoachController(
         private const val FRIENDLY_RATIO = 3f
         const val TOO_HOT = "手机有点烫，教练先歇一会儿，这步自己想想。"
         const val STILL_THINKING = "教练还在想，稍等……"
+        const val OPP_THINK = "它想干什么？先自己看看，再点「为什么」。"
         val BAD_VERDICTS = setOf(MoveVerdict.INACCURACY, MoveVerdict.MISTAKE, MoveVerdict.BLUNDER)
     }
 }

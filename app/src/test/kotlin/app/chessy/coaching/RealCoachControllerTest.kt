@@ -330,7 +330,7 @@ class RealCoachControllerTest {
     // ---------- 双击威胁 ----------
 
     @Test
-    fun `opponent fork draws threat arrows and warn bubble`() = runTest {
+    fun `opponent fork - threats hidden until why, then arrows and warn bubble`() = runTest {
         // 1.e4 e5 2.Qh5 Nc6 3.Qf3 Nd4：黑马同时在捉 f3 的后和 c2 的兵（双击）
         val store = InMemoryGameStore()
         store.saveGame(storedGame(1, Color.WHITE, listOf("e2e4", "e7e5", "d1h5", "b8c6", "h5f3", "c6d4")))
@@ -340,7 +340,17 @@ class RealCoachControllerTest {
 
         assertTrue(game.resumeLast())
         advanceUntilIdle()
+        // 默认不剧透：没有箭头、没有红 / 金格，气泡只说它走了什么
+        val quiet = coach.state.value
+        assertTrue(quiet.overlay.arrows.isEmpty(), "点为什么之前不该画威胁，实际 ${quiet.overlay.arrows}")
+        assertTrue(quiet.overlay.marks.isEmpty(), "点为什么之前不该标格子，实际 ${quiet.overlay.marks}")
+        assertEquals(BubbleTone.INFO, quiet.bubble?.tone)
+        assertEquals("它走了马 c6→d4。它想干什么？先自己看看，再点「为什么」。", quiet.bubble?.text)
+
+        // 第一次点"为什么"：棋盘上揭晓，不开讲解面板
+        coach.askWhy(5); advanceUntilIdle()
         val st = coach.state.value
+        assertNull(st.why)
         assertTrue(
             st.overlay.arrows.any { it.from == "d4" && it.to == "f3" && it.kind == MarkKind.THREAT },
             "应有 d4→f3 的 THREAT 箭头，实际 ${st.overlay.arrows}",
@@ -351,6 +361,10 @@ class RealCoachControllerTest {
         )
         assertEquals(BubbleTone.WARN, st.bubble?.tone)
         assertNotNull(st.bubble)
+
+        // 再点一次才是详细讲解
+        coach.askWhy(5)
+        assertEquals("它走 Nd4 想干什么？", coach.state.value.why!!.question)
     }
 
     @Test
@@ -558,6 +572,7 @@ class RealCoachControllerTest {
         game.play("e2e4"); advanceUntilIdle()
         coach.askWhy(0)
         assertEquals("为什么 e4 不好？", coach.state.value.why!!.question)
+        coach.askWhy(1)   // 对手刚走的这步：第一下先在棋盘上揭晓威胁
         coach.askWhy(1)
         assertEquals("它走 e5 想干什么？", coach.state.value.why!!.question)
     }
@@ -596,7 +611,14 @@ class RealCoachControllerTest {
         val coach = newCoach(game, engine)
         assertTrue(game.resumeLast())
         advanceUntilIdle()
+        // 揭晓前：有危险，所以给 WARN 气泡提醒，但不说是什么
+        val quiet = coach.state.value
+        assertEquals(BubbleTone.WARN, quiet.bubble?.tone)
+        assertTrue(quiet.bubble!!.text.endsWith("先自己看看，再点「为什么」。"))
+        assertTrue(quiet.overlay.arrows.isEmpty())
+        coach.askWhy(5); advanceUntilIdle()
         val st = coach.state.value
+        assertTrue(st.overlay.arrows.any { it.kind == MarkKind.THREAT })
         assertTrue(st.overlay.arrows.all { it.kind == MarkKind.THREAT || it.kind == MarkKind.HINT })
         assertTrue(st.overlay.marks.all { it.kind == MarkKind.DANGER || it.kind == MarkKind.HINT })
         assertEquals(BubbleTone.WARN, st.bubble?.tone)
