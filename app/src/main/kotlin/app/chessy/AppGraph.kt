@@ -5,14 +5,17 @@ import app.chessy.coaching.PrefsRuleCardStore
 import app.chessy.coaching.RealCoachController
 import app.chessy.data.ChessyDatabase
 import app.chessy.data.RoomGameStore
+import app.chessy.data.RoomPracticeStore
 import app.chessy.engine.EngineHub
 import app.chessy.game.CoachController
 import app.chessy.game.GameController
 import app.chessy.game.RealGameController
 import app.chessy.llm.LlmClient
 import app.chessy.llm.LlmEndpoint
-import app.chessy.practice.FakePracticeController
 import app.chessy.practice.PracticeController
+import app.chessy.practice.RealPracticeController
+import app.chessy.practice.SfPuzzleJudger
+import app.chessy.practice.SqlitePuzzleBank
 import app.chessy.update.AppUpdater
 import java.io.File
 
@@ -91,11 +94,19 @@ object AppGraph {
         }
     }
 
-    /** 练习控制器单例（PLAN ⑧）。现在返回假控制器，T-17 换成真实实现。必须在主线程首次调用。 */
+    /** 练习控制器单例（T-17：真实实现）。必须在主线程首次调用。 */
     fun practiceController(context: Context): PracticeController {
         practice?.let { return it }
         return synchronized(this) {
-            practice ?: FakePracticeController().also { practice = it }
+            practice ?: run {
+                val app = context.applicationContext
+                val db = ChessyDatabase.get(app)
+                RealPracticeController(
+                    bank = SqlitePuzzleBank(app),
+                    store = RoomPracticeStore(db),
+                    judger = SfPuzzleJudger(engine(app)),
+                )
+            }.also { practice = it }
         }
     }
 }
