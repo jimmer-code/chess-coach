@@ -22,7 +22,6 @@ import app.chessy.practice.RealOpeningDrillController
 import app.chessy.practice.OpeningDrillMaia
 import app.chessy.practice.OpeningDrillJudger
 import app.chessy.practice.OpeningJudgeResult
-import app.chessy.openings.OpeningTree
 import app.chessy.core.Position
 import app.chessy.update.AppUpdater
 import java.io.File
@@ -130,7 +129,6 @@ object AppGraph {
                 val engine = engine(app)
                 val sfJudger = SfPuzzleJudger(engine, nodes = 300_000L)
                 RealOpeningDrillController(
-                    tree = OpeningTree.load(),
                     store = RoomOpeningDrillStore(db),
                     maia = object : OpeningDrillMaia {
                         override suspend fun weights(positionKey: String, candidates: List<String>, rating: Int): Map<String, Double> {

@@ -114,7 +114,7 @@ interface OpeningDrillController {
 
 /** 真实 P2 控制器，Maia 和 Stockfish 都通过可替换接口注入。 */
 class RealOpeningDrillController(
-    private val tree: OpeningTree,
+    private val tree: OpeningTree? = null,
     private val store: OpeningDrillStore,
     private val maia: OpeningDrillMaia,
     private val judger: OpeningDrillJudger,
@@ -140,9 +140,16 @@ class RealOpeningDrillController(
     private var profiles: MutableMap<String, OpeningRouteProgress> = LinkedHashMap()
     private val cachedWeights = ConcurrentHashMap<String, Map<String, Double>>()
     private var rating = 800
+    private var loadedTree: OpeningTree? = tree
+
+    private suspend fun ensureTree(): OpeningTree {
+        loadedTree?.let { return it }
+        return withContext(ioDispatcher) { OpeningTree.load() }.also { loadedTree = it }
+    }
 
     override fun refreshHome() {
         scope.launch {
+            val tree = ensureTree()
             val saved = withContext(ioDispatcher) { store.allOpeningDrills() }.associateBy { it.routeId }
             profiles = tree.lines().associate { route ->
                 val old = saved[route.id]
@@ -161,12 +168,13 @@ class RealOpeningDrillController(
     }
 
     override fun start(routeId: String) {
-        val route = tree.line(routeId) ?: run {
-            _state.value = OpeningDrillUiState(status = OpeningDrillStatus.EMPTY)
-            return
-        }
         job?.cancel()
         job = scope.launch {
+            val tree = ensureTree()
+            val route = tree.line(routeId) ?: run {
+                _state.value = OpeningDrillUiState(status = OpeningDrillStatus.EMPTY)
+                return@launch
+            }
             line = route
             drill = OpeningDrill(route, tree)
             pos = Position.START
