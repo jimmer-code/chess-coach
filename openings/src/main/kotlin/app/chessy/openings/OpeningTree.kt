@@ -14,6 +14,13 @@ data class OpeningLine(
     val moves: List<String>,
     val side: Color,
     val card: IdeaCard,
+    /** Lichess 开局大类 id（如 italian-game），用来分组和排序。 */
+    val familyId: String = "",
+    val nameEn: String = "",
+    /** 去掉大类前缀的短名：大类主线是"主线"，变例是"平静着法"这类。 */
+    val shortZh: String = nameZh,
+    /** 在 ideas.json 里的顺序（同一大类内主线在前）。 */
+    val cardOrder: Int = 0,
 )
 
 /** 开局树的一个局面节点。子节点按 UCI 着法索引。 */
@@ -114,11 +121,12 @@ class OpeningTree private constructor(state: State) {
             }
             val nodes = edges.mapValues { (k, v) -> OpeningNode(k, v.toMap()) }
 
-            val lines = cards.mapNotNull { (key, card) ->
-                val moves = paths[key] ?: return@mapNotNull null
-                val pos = positions.firstOrNull { (it as List<*>)[0] == key } as? List<*> ?: return@mapNotNull null
+            val lines = cards.entries.mapIndexedNotNull { index, (key, card) ->
+                val moves = paths[key] ?: return@mapIndexedNotNull null
+                val pos = positions.firstOrNull { (it as List<*>)[0] == key } as? List<*> ?: return@mapIndexedNotNull null
                 val name = names[(pos[1] as Number).toInt()] as Map<*, *>
                 val family = name["fam"] as String
+                val nameZh = name["zh"] as String
                 OpeningLine(
                     id = key,
                     nameZh = name["zh"] as String,
@@ -127,8 +135,12 @@ class OpeningTree private constructor(state: State) {
                     moves = moves,
                     side = if (moves.size % 2 == 1) Color.WHITE else Color.BLACK,
                     card = card,
+                    familyId = family,
+                    nameEn = name["en"] as? String ?: "",
+                    shortZh = shortName(nameZh),
+                    cardOrder = index,
                 )
-            }.sortedWith(compareBy<OpeningLine> { it.familyZh }.thenBy { it.nameZh }.thenBy { it.id })
+            }.let(OpeningCatalog::sort)
 
             val subtrees = lines.associate { line ->
                 val keys = LinkedHashSet<String>()
@@ -146,6 +158,12 @@ class OpeningTree private constructor(state: State) {
                 line.id to OpeningSubtree(keys, childMap.mapValues { it.value.toMap() })
             }
             return State(nodes, lines, subtrees)
+        }
+
+        /** "意大利开局：双马防御，炸肝攻击" → "双马防御，炸肝攻击"；没有冒号的是大类主线。 */
+        private fun shortName(nameZh: String): String {
+            val i = nameZh.indexOf('：')
+            return if (i < 0) "主线" else nameZh.substring(i + 1).trim()
         }
 
         private fun pathKeys(moves: List<String>, prefixPositions: MutableMap<String, Position>): List<String>? {

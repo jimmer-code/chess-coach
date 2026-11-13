@@ -572,17 +572,42 @@ class ScreenshotHarness {
     fun openingDrillYourTurn_light() = openingDrillShot("opening_drill_your_turn_light", SkinMode.WOOD) { }
 
     @Test(timeout = 120_000)
-    fun openingDrillWrong_dark() = openingDrillShot("opening_drill_wrong_dark", SkinMode.DARK) { c ->
+    fun openingDrillWrong_dark() = openingDrillShot("opening_drill_wrong_dark", SkinMode.DARK, learn = false) { c ->
+        c.play("e2e4")
+        compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.YOUR_TURN && c.state.value.moves.size == 2 }
         c.play("d2d4")
-        compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.WRONG }
     }
 
     @Test(timeout = 120_000)
-    fun openingDrillFinished_light() = openingDrillShot("opening_drill_finished_light", SkinMode.WOOD) { c ->
-        repeat(10) {
-            if (c.state.value.status == OpeningDrillStatus.YOUR_TURN) c.showCommonMove()
-        }
+    fun openingDrillFinished_light() = openingDrillShot("opening_drill_finished_light", SkinMode.WOOD, learn = false) { c ->
+        followArrows(c)
         compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.FINISHED }
+    }
+
+    /** 没练过的路线先走学习遍：箭头画出该走的那步，练完后按钮是"凭记忆走一遍"。 */
+    @Test(timeout = 120_000)
+    fun openingDrillLearnFinished_dark() = openingDrillShot("opening_drill_learn_finished_dark", SkinMode.DARK) { c ->
+        followArrows(c)
+        compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.FINISHED }
+    }
+
+    @Test(timeout = 120_000)
+    fun openingDrillHint_light() = openingDrillShot("opening_drill_hint_light", SkinMode.WOOD, learn = false) { c ->
+        c.play("e2e4")
+        compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.YOUR_TURN && c.state.value.moves.size == 2 }
+        c.hint()
+    }
+
+    private fun followArrows(c: OpeningDrillController) {
+        repeat(20) {
+            compose.waitUntil(10_000) { c.state.value.status == OpeningDrillStatus.YOUR_TURN || c.state.value.status == OpeningDrillStatus.FINISHED }
+            if (c.state.value.status != OpeningDrillStatus.YOUR_TURN) return
+            compose.runOnIdle {
+                if (!c.state.value.learn) c.hint()
+                val a = c.state.value.overlay.arrows.single()
+                c.play(a.from + a.to)
+            }
+        }
     }
 
     @Test(timeout = 300_000)
@@ -600,9 +625,11 @@ class ScreenshotHarness {
             "real_drill_wrong", PracticeRoutes.openingDrill(routeId), openingDrill = controller,
             actions = { rule ->
                 rule.waitUntil(60_000) { controller.state.value.status == OpeningDrillStatus.YOUR_TURN }
+                rule.runOnIdle { controller.start(routeId, learn = false) }
+                rule.waitUntil(60_000) { controller.state.value.status == OpeningDrillStatus.YOUR_TURN && !controller.state.value.learn }
                 val judgeStarted = System.nanoTime()
                 rule.runOnIdle { controller.play("d2d4") }
-                rule.waitUntil(180_000) { controller.state.value.status == OpeningDrillStatus.WRONG }
+                rule.waitUntil(180_000) { controller.state.value.bubble?.text?.contains("这里走") == true }
                 println("OPENING_DRILL_JUDGE_MS ${(System.nanoTime() - judgeStarted) / 1_000_000.0}")
             },
         ) { repo ->
@@ -721,11 +748,15 @@ class ScreenshotHarness {
         }
     }
 
-    private fun openingDrillShot(name: String, skin: SkinMode, action: (OpeningDrillController) -> Unit) {
+    private fun openingDrillShot(name: String, skin: SkinMode, learn: Boolean? = null, action: (OpeningDrillController) -> Unit) {
         val controller = FakeOpeningDrillController()
         val routeId = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -"
         capture(name, PracticeRoutes.openingDrill(routeId), openingDrill = controller, actions = {
             it.waitUntil(10_000) { controller.state.value.status == OpeningDrillStatus.YOUR_TURN }
+            if (learn != null) {
+                it.runOnIdle { controller.start(routeId, learn) }
+                it.waitUntil(10_000) { controller.state.value.status == OpeningDrillStatus.YOUR_TURN && controller.state.value.learn == learn }
+            }
             action(controller)
         }) { repo ->
             repo.applyTheme(skin)

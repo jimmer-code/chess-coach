@@ -10,7 +10,6 @@ import app.chessy.openings.OpeningLine
 import app.chessy.openings.OpeningTree
 import app.chessy.puzzles.OpeningDrill
 import app.chessy.puzzles.OpeningDrillTurn
-import app.chessy.puzzles.OpeningJudged
 import app.chessy.puzzles.OpeningSubmit
 import app.chessy.puzzles.ReviewSchedule
 import app.chessy.puzzles.ReviewStep
@@ -61,14 +60,19 @@ data class OpeningDrillHome(
     val routes: List<OpeningRouteProgress> = emptyList(),
 )
 
-enum class OpeningDrillStatus { LOADING, OPPONENT, YOUR_TURN, THINKING, SOFT_MISS, WRONG, FINISHED, EMPTY }
+enum class OpeningDrillStatus { LOADING, OPPONENT, YOUR_TURN, FINISHED, EMPTY }
 
 data class OpeningDrillResult(
     val wrongMoves: Int,
     val clean: Boolean,
     val nextDueAt: Long?,
     val mastered: Boolean,
+    /** 这次是"跟着箭头走"的学习遍：不计分、不排复习。 */
+    val learn: Boolean = false,
 )
+
+/** 练完后"下一条"按钮要去的路线。 */
+data class NextRoute(val id: String, val name: String, val due: Boolean)
 
 data class OpeningDrillUiState(
     val status: OpeningDrillStatus = OpeningDrillStatus.LOADING,
@@ -77,7 +81,6 @@ data class OpeningDrillUiState(
     val openingName: String = "",
     val eco: String = "",
     val side: Color = Color.WHITE,
-    val step: Int = 0,
     val fen: String = Position.START.fen(),
     val lastMove: String? = null,
     val flipped: Boolean = false,
@@ -88,10 +91,25 @@ data class OpeningDrillUiState(
     val cardSummary: String? = null,
     val cardIdeas: List<String> = emptyList(),
     val cardTraps: List<String> = emptyList(),
-)
+    /** 学习遍：每步都画出该走的箭头，走别的弹回、不计错。没练过的路线默认先走学习遍。 */
+    val learn: Boolean = false,
+    /** 这次已经走过的着法（SAN），从第一步起。 */
+    val moves: List<String> = emptyList(),
+    /** 路线段：你要走几步、走了几步。走完路线段后进入延伸段。 */
+    val routeDone: Int = 0,
+    val routeTotal: Int = 0,
+    val extensionDone: Int = 0,
+    val extensionMax: Int = 0,
+    /** 凭记忆走时到现在错了几步（同一局面只算一次）。 */
+    val wrongSoFar: Int = 0,
+    val checkSquare: String? = null,
+    val next: NextRoute? = null,
+) {
+    val inExtension: Boolean get() = routeTotal > 0 && routeDone >= routeTotal
+}
 
 sealed interface OpeningDrillEvent {
-    data object Moved : OpeningDrillEvent
+    data class Moved(val capture: Boolean, val check: Boolean, val castle: Boolean, val promotion: Boolean) : OpeningDrillEvent
     data object Wrong : OpeningDrillEvent
     data object Finished : OpeningDrillEvent
     data object Illegal : OpeningDrillEvent
@@ -103,16 +121,20 @@ interface OpeningDrillController {
     val state: StateFlow<OpeningDrillUiState>
     val events: SharedFlow<OpeningDrillEvent>
     fun refreshHome()
-    fun start(routeId: String)
+    /** learn = null：没练过的路线先走学习遍，练过的直接凭记忆走。 */
+    fun start(routeId: String, learn: Boolean? = null)
     fun play(uci: String)
+    /** 凭记忆走时画出该走的那步，记一次错。 */
     fun hint()
-    fun showCommonMove()
-    fun retry()
-    fun replay()
     fun leave()
 }
 
-/** 真实 P2 控制器，Maia 和 Stockfish 都通过可替换接口注入。 */
+/**
+ * 真实 P2 控制器（PLAN ⑧ P2）。Maia 和 Stockfish 都通过可替换接口注入。
+ *
+ * 走错不再停下来等判题、也不用按"再走一次"：棋子立刻弹回，画出该走的箭头，记一次错；
+ * Stockfish 只在后台补一句"你那步也能下 / 那步会被怎么惩罚"。
+ */
 class RealOpeningDrillController(
     private val tree: OpeningTree? = null,
     private val store: OpeningDrillStore,
@@ -132,14 +154,14 @@ class RealOpeningDrillController(
     override val events: SharedFlow<OpeningDrillEvent> = _events
 
     private var job: Job? = null
+    private var judgeJob: Job? = null
     private var drill: OpeningDrill? = null
     private var line: OpeningLine? = null
     private var pos = Position.START
-    private var pending: OpeningSubmit.NeedsJudge? = null
-    private var pendingFen: String? = null
     private var profiles: MutableMap<String, OpeningRouteProgress> = LinkedHashMap()
     private val cachedWeights = ConcurrentHashMap<String, Map<String, Double>>()
     private var rating = 800
+    private val history = ArrayList<String>()
     private var loadedTree: OpeningTree? = tree
 
     private suspend fun ensureTree(): OpeningTree {
@@ -149,45 +171,58 @@ class RealOpeningDrillController(
 
     override fun refreshHome() {
         scope.launch {
-            val tree = ensureTree()
-            val saved = withContext(ioDispatcher) { store.allOpeningDrills() }.associateBy { it.routeId }
-            profiles = tree.lines().associate { route ->
-                val old = saved[route.id]
-                route.id to OpeningRouteProgress(
-                    route,
-                    old?.stage ?: -1,
-                    old?.dueAt ?: 0L,
-                    old?.runs ?: 0,
-                    old?.cleanRuns ?: 0,
-                    old?.lastAt ?: 0L,
-                    old?.mastered ?: false,
-                )
-            }.toMutableMap()
+            loadProfiles(ensureTree())
             publishHome()
         }
     }
 
-    override fun start(routeId: String) {
+    private suspend fun loadProfiles(tree: OpeningTree) {
+        val saved = withContext(ioDispatcher) { store.allOpeningDrills() }.associateBy { it.routeId }
+        profiles = tree.lines().associate { route ->
+            val old = saved[route.id]
+            route.id to OpeningRouteProgress(
+                route,
+                old?.stage ?: -1,
+                old?.dueAt ?: 0L,
+                old?.runs ?: 0,
+                old?.cleanRuns ?: 0,
+                old?.lastAt ?: 0L,
+                old?.mastered ?: false,
+            )
+        }.toMutableMap()
+    }
+
+    override fun start(routeId: String, learn: Boolean?) {
         job?.cancel()
+        judgeJob?.cancel()
         job = scope.launch {
             val tree = ensureTree()
             val route = tree.line(routeId) ?: run {
                 _state.value = OpeningDrillUiState(status = OpeningDrillStatus.EMPTY)
                 return@launch
             }
+            if (profiles.isEmpty()) loadProfiles(tree)
+            val learnMode = learn ?: ((profiles[route.id]?.runs ?: 0) == 0)
             line = route
-            drill = OpeningDrill(route, tree)
+            val d = OpeningDrill(route, tree)
+            drill = d
             pos = Position.START
-            pending = null
-            pendingFen = null
+            history.clear()
             _state.value = OpeningDrillUiState(
                 status = OpeningDrillStatus.LOADING,
                 routeId = route.id,
                 routeName = route.nameZh,
+                openingName = route.nameZh,
                 eco = route.eco,
                 side = route.side,
                 flipped = route.side == Color.BLACK,
                 fen = pos.fen(),
+                learn = learnMode,
+                routeTotal = d.yourRouteMoves(),
+                extensionMax = d.maxExtension,
+                cardSummary = route.card.summary,
+                cardIdeas = route.card.ideas,
+                cardTraps = route.card.traps,
             )
             advanceOpponent()
         }
@@ -195,79 +230,74 @@ class RealOpeningDrillController(
 
     override fun play(uci: String) {
         val d = drill ?: return
-        if (_state.value.status != OpeningDrillStatus.YOUR_TURN) {
+        if (_state.value.status != OpeningDrillStatus.YOUR_TURN || uci !in pos.legalMoves().map { it.uci() }) {
             _events.tryEmit(OpeningDrillEvent.Illegal)
             return
         }
-        if (uci !in pos.legalMoves().map { it.uci() }) {
-            _events.tryEmit(OpeningDrillEvent.Illegal)
+        judgeJob?.cancel()
+        if (!d.isBookMove(uci)) {
+            onMiss(d, uci)
             return
         }
-        val result = d.play(uci)
-        when (result) {
-            OpeningSubmit.Illegal -> _events.tryEmit(OpeningDrillEvent.Illegal)
+        when (val result = d.play(uci)) {
             is OpeningSubmit.Correct -> {
                 apply(uci)
-                if (result.finished) job = scope.launch { finish() }
-                else job = scope.launch { advanceOpponent() }
+                job = scope.launch { if (result.finished) finish() else advanceOpponent() }
             }
-            is OpeningSubmit.NeedsJudge -> {
-                pending = result
-                pendingFen = pos.fen()
-                apply(uci)
-                _state.value = _state.value.copy(status = OpeningDrillStatus.THINKING, legalMoves = emptyMap())
-                job = scope.launch {
-                    val judged = withContext(ioDispatcher) { judger.judge(result.positionKey, result.answer, result.played) }
-                    onJudged(result, judged)
+            // isBookMove 已经挡掉库外着法，这里不会走到
+            else -> onMiss(d, uci)
+        }
+    }
+
+    /** 走了别的：棋子不动（界面上就是弹回去），画出该走的那步；凭记忆走时记一次错，后台再补一句评价。 */
+    private fun onMiss(d: OpeningDrill, played: String) {
+        val learn = _state.value.learn
+        val answer = (if (learn) d.expectedMove() else d.miss()) ?: return
+        val playedSan = san(played)
+        val answerSan = san(answer)
+        _events.tryEmit(if (learn) OpeningDrillEvent.Illegal else OpeningDrillEvent.Wrong)
+        publishTurn(
+            PracticeBubble(
+                if (learn) "这一步走 $answerSan，跟着箭头走" else "这条路线走 $answerSan（你走了 $playedSan）",
+                if (learn) BubbleTone.INFO else BubbleTone.WARN,
+            ),
+            arrow = answer,
+        )
+        if (learn) return
+        val key = d.state.positionKey
+        val fenBefore = pos.fen()
+        judgeJob = scope.launch {
+            val judged = runCatching { withContext(ioDispatcher) { judger.judge(key, answer, played) } }.getOrNull() ?: return@launch
+            // 用户已经照着箭头走了就不再改气泡
+            if (drill !== d || d.state.positionKey != key || _state.value.status != OpeningDrillStatus.YOUR_TURN) return@launch
+            val diff = judged.answerWin - judged.playedWin
+            val text = if (diff <= OpeningDrill.SOFT_MISS_TOLERANCE) {
+                "$playedSan 也能下，只是不是这条路线。这里走 $answerSan"
+            } else {
+                val punish = judged.penaltyMove?.let { pm ->
+                    runCatching {
+                        val after = Position.fromFen(fenBefore).play(Move.parseUci(played))
+                        after.san(Move.parseUci(pm))
+                    }.getOrNull()
                 }
+                if (punish != null) "$playedSan 不好，对方可以走 $punish。这里走 $answerSan"
+                else "$playedSan 不好。这里走 $answerSan"
             }
+            _state.value = _state.value.copy(bubble = PracticeBubble(text, BubbleTone.WARN))
         }
     }
 
     override fun hint() {
         val d = drill ?: return
-        if (_state.value.status != OpeningDrillStatus.YOUR_TURN) return
+        if (_state.value.status != OpeningDrillStatus.YOUR_TURN || _state.value.learn) return
         val move = d.hint() ?: return
-        val parsed = runCatching { Move.parseUci(move) }.getOrNull() ?: return
-        _state.value = _state.value.copy(
-            status = OpeningDrillStatus.WRONG,
-            overlay = BoardOverlay(arrows = listOf(BoardArrow(parsed.from.name, parsed.to.name, MarkKind.HINT))),
-            bubble = PracticeBubble("常见走法是 ${san(move)}，再走一次", BubbleTone.WARN),
-            legalMoves = emptyMap(),
-        )
-    }
-
-    override fun showCommonMove() {
-        val d = drill ?: return
-        if (_state.value.status != OpeningDrillStatus.YOUR_TURN) return
-        val move = d.hint() ?: return
-        when (val result = d.play(move)) {
-            is OpeningSubmit.Correct -> {
-                apply(move)
-                if (result.finished) job = scope.launch { finish() } else job = scope.launch { advanceOpponent() }
-            }
-            else -> Unit
-        }
-    }
-
-    override fun retry() {
-        if (_state.value.status != OpeningDrillStatus.WRONG && _state.value.status != OpeningDrillStatus.SOFT_MISS) return
-        drill?.retry()
-        pending = null
-        pendingFen = null
-        sync()
-        publishTurn(PracticeBubble("再走一次", BubbleTone.INFO))
-    }
-
-    override fun replay() {
-        val id = _state.value.routeId ?: return
-        start(id)
+        publishTurn(PracticeBubble("走 ${san(move)}，照着箭头走", BubbleTone.INFO), arrow = move)
     }
 
     override fun leave() {
         job?.cancel()
+        judgeJob?.cancel()
         job = null
-        pending = null
         drill = null
     }
 
@@ -276,49 +306,40 @@ class RealOpeningDrillController(
         while (d.turn() == OpeningDrillTurn.OPPONENT) {
             val candidates = d.opponentCandidates()
             if (candidates.isEmpty()) break
-            _state.value = _state.value.copy(status = OpeningDrillStatus.OPPONENT, legalMoves = emptyMap())
+            _state.value = _state.value.copy(status = OpeningDrillStatus.OPPONENT, legalMoves = emptyMap(), overlay = BoardOverlay.NONE)
             delay(replyMs)
             val key = d.state.positionKey
             val weights = cachedWeights[key] ?: runCatching {
                 maia.weights(key, candidates.map { it.uci }, rating)
             }.getOrDefault(emptyMap()).also { cachedWeights[key] = it }
-            val move = d.chooseOpponent(candidates.map { it.copy(weight = weights[it.uci] ?: 0.0) }) ?: break
+            // 固定走 Maia 概率最高的那步：学习遍和凭记忆走看到同一条线，复习才有意义。
+            val move = candidates.maxByOrNull { weights[it.uci] ?: 0.0 }?.uci ?: break
             if (!d.opponentMove(move)) break
             apply(move)
         }
         if (d.isFinished()) finish() else publishTurn()
     }
 
-    private fun onJudged(request: OpeningSubmit.NeedsJudge, result: OpeningJudgeResult?) {
-        if (pending !== request) return
-        pending = null
-        val diff = result?.let { it.answerWin - it.playedWin } ?: 1.0
-        when (val judged = drill!!.resolve(request, diff, result?.penaltyMove)) {
-            OpeningJudged.SoftMiss -> {
-                _state.value = _state.value.copy(
-                    status = OpeningDrillStatus.SOFT_MISS,
-                    overlay = BoardOverlay.NONE,
-                    bubble = PracticeBubble("能走，但不是这个开局的下法，常见的是 ${sanAt(pendingFen, request.answer)}", BubbleTone.INFO),
-                    legalMoves = emptyMap(),
-                )
-            }
-            is OpeningJudged.Wrong -> {
-                val arrow = judged.penaltyMove?.let { runCatching { Move.parseUci(it) }.getOrNull() }
-                _events.tryEmit(OpeningDrillEvent.Wrong)
-                _state.value = _state.value.copy(
-                    status = OpeningDrillStatus.WRONG,
-                    overlay = arrow?.let { BoardOverlay(arrows = listOf(BoardArrow(it.from.name, it.to.name, MarkKind.THREAT))) }
-                        ?: BoardOverlay.NONE,
-                    bubble = PracticeBubble("不对。开局里常见的是 ${sanAt(pendingFen, request.answer)}，再走一次", BubbleTone.WARN),
-                    legalMoves = emptyMap(),
-                )
-            }
-        }
-    }
-
     private suspend fun finish() {
         val route = line ?: return
         val d = drill ?: return
+        val base = _state.value.copy(
+            status = OpeningDrillStatus.FINISHED,
+            legalMoves = emptyMap(),
+            overlay = BoardOverlay.NONE,
+            extensionDone = d.state.extensionMoves,
+            routeDone = d.yourRouteMovesDone(),
+            wrongSoFar = d.state.wrongMoves,
+        )
+        if (base.learn) {
+            _events.tryEmit(OpeningDrillEvent.Finished)
+            _state.value = base.copy(
+                result = OpeningDrillResult(0, clean = true, nextDueAt = null, mastered = false, learn = true),
+                bubble = PracticeBubble("看完一遍了。现在不看箭头，凭记忆走一遍", BubbleTone.PRAISE),
+                next = null,
+            )
+            return
+        }
         val now = nowMs()
         val old = profiles[route.id]
         val clean = !d.state.failed && d.state.wrongMoves == 0
@@ -337,59 +358,79 @@ class RealOpeningDrillController(
         withContext(NonCancellable + ioDispatcher) { store.saveOpeningDrill(progress) }
         profiles[route.id] = OpeningRouteProgress(route, progress.stage, progress.dueAt, progress.runs, progress.cleanRuns, progress.lastAt, progress.mastered)
         _events.tryEmit(OpeningDrillEvent.Finished)
-        _state.value = _state.value.copy(
-            status = OpeningDrillStatus.FINISHED,
-            legalMoves = emptyMap(),
+        _state.value = base.copy(
             result = OpeningDrillResult(d.state.wrongMoves, clean, next?.dueAtMs, progress.mastered),
-            cardSummary = route.card.summary,
-            cardIdeas = route.card.ideas,
-            cardTraps = route.card.traps,
-            bubble = PracticeBubble(if (clean) "漂亮，一次不错" else "练完了，再来一次会更牢", if (clean) BubbleTone.PRAISE else BubbleTone.INFO),
+            bubble = PracticeBubble(if (clean) "漂亮，一步没错" else "练完了，明天再来一次会更牢", if (clean) BubbleTone.PRAISE else BubbleTone.INFO),
+            next = nextRoute(route.id),
         )
         publishHome()
     }
 
-    private fun publishTurn(bubble: PracticeBubble? = null) {
+    /** 下一条：先到期的，再按排列顺序第一条没练过的。 */
+    private fun nextRoute(currentId: String): NextRoute? {
+        val all = profiles.values.toList()
+        val pick = all.filter { it.line.id != currentId && isDue(it) }.minByOrNull { it.dueAt }
+            ?: all.firstOrNull { it.line.id != currentId && it.runs == 0 }
+            ?: return null
+        return NextRoute(pick.line.id, pick.line.nameZh, isDue(pick))
+    }
+
+    private fun publishTurn(bubble: PracticeBubble? = null, arrow: String? = null) {
         val route = line ?: return
+        val d = drill ?: return
+        val shown = arrow ?: if (_state.value.learn) d.expectedMove() else null
         _state.value = _state.value.copy(
             status = OpeningDrillStatus.YOUR_TURN,
             routeName = route.nameZh,
             openingName = currentOpeningName(),
-            step = (drill?.state?.routeIndex ?: 0) + 1,
             legalMoves = pos.legalMoves().groupBy({ it.from.name }, { it.uci() }),
-            overlay = BoardOverlay.NONE,
-            bubble = bubble,
+            overlay = shown?.let(::arrowOverlay) ?: BoardOverlay.NONE,
+            bubble = bubble ?: if (_state.value.learn) d.expectedMove()?.let { PracticeBubble("跟着箭头走：${san(it)}", BubbleTone.INFO) } else null,
             fen = pos.fen(),
-            lastMove = _state.value.lastMove,
+            routeDone = d.yourRouteMovesDone(),
+            extensionDone = d.state.extensionMoves,
+            wrongSoFar = d.state.wrongMoves,
+            checkSquare = checkSquare(),
         )
+    }
+
+    private fun arrowOverlay(uci: String): BoardOverlay {
+        val m = runCatching { Move.parseUci(uci) }.getOrNull() ?: return BoardOverlay.NONE
+        return BoardOverlay(arrows = listOf(BoardArrow(m.from.name, m.to.name, MarkKind.HINT)))
     }
 
     private fun apply(uci: String) {
         val m = Move.parseUci(uci)
+        val capture = pos.isCapture(m)
+        val sanText = runCatching { pos.san(m) }.getOrDefault(uci)
         pos = pos.play(m)
-        _events.tryEmit(OpeningDrillEvent.Moved)
-        _state.value = _state.value.copy(fen = pos.fen(), lastMove = uci, openingName = currentOpeningName())
+        history += sanText
+        _events.tryEmit(OpeningDrillEvent.Moved(capture, pos.isCheck(), sanText.startsWith("O-O"), m.promotion != null))
+        _state.value = _state.value.copy(
+            fen = pos.fen(),
+            lastMove = uci,
+            openingName = currentOpeningName(),
+            moves = history.toList(),
+            overlay = BoardOverlay.NONE,
+            bubble = null,
+            checkSquare = checkSquare(),
+            routeDone = drill?.yourRouteMovesDone() ?: 0,
+            extensionDone = drill?.state?.extensionMoves ?: 0,
+        )
     }
 
-    private fun sync() {
-        val d = drill ?: return
-        pos = Position.fromFen(d.state.positionKey + " 0 1")
-        _state.value = _state.value.copy(fen = pos.fen(), lastMove = null, overlay = BoardOverlay.NONE)
-    }
+    private fun checkSquare(): String? = if (pos.isCheck()) pos.kingSquare(pos.sideToMove).name else null
 
     private fun currentOpeningName(): String {
-        val info = app.chessy.openings.OpeningBook.lookup(drill?.state?.positionKey ?: return "")
-        return info?.let { listOfNotNull(it.nameZh, it.variationZh).joinToString(" · ") } ?: ""
+        val info = app.chessy.openings.OpeningBook.lookup(drill?.state?.positionKey ?: return line?.nameZh ?: "")
+        return info?.let { listOfNotNull(it.nameZh, it.variationZh).joinToString(" · ") } ?: (line?.nameZh ?: "")
     }
 
     private fun san(uci: String): String = runCatching { pos.san(Move.parseUci(uci)) }.getOrDefault(uci)
 
-    private fun sanAt(fen: String?, uci: String): String = runCatching {
-        Position.fromFen(fen ?: pos.fen()).san(Move.parseUci(uci))
-    }.getOrDefault(uci)
-
     private fun publishHome() {
-        val all = profiles.values.sortedWith(compareBy<OpeningRouteProgress> { !isDue(it) }.thenBy { it.line.familyZh }.thenBy { it.line.nameZh })
+        // 保持开局树的排列（OpeningCatalog：常见、适合新手的在前）；到期的由界面另外拿出来放最上面。
+        val all = profiles.values.toList()
         _home.value = OpeningDrillHome(false, all.count(::isDue), all.count { it.runs > 0 }, all)
     }
 

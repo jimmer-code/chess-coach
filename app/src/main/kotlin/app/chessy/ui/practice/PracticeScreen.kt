@@ -274,9 +274,16 @@ private fun OpeningTrainingCard(home: OpeningDrillHome?, modifier: Modifier, onC
             Column(Modifier.weight(1f)) {
                 Text("路线训练", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
-                Text(if (due > 0) "$due 条到期" else "已练 $trained 条", color = if (due > 0) p.accent else p.textSecondary, fontSize = 12.sp)
+                Text(
+                    when {
+                        due > 0 -> "$due 条到期复习"
+                        trained == 0 -> "从意大利开局开始"
+                        else -> "已练 $trained 条"
+                    },
+                    color = if (due > 0) p.accent else p.textSecondary, fontSize = 12.sp,
+                )
                 Spacer(Modifier.height(3.dp))
-                Text("凭记忆走出开局路线", color = p.textTertiary, fontSize = 10.sp)
+                Text("先跟着箭头走一遍，再凭记忆走出来", color = p.textTertiary, fontSize = 10.sp)
             }
             Text("›", color = p.textTertiary, fontSize = 18.sp)
         }

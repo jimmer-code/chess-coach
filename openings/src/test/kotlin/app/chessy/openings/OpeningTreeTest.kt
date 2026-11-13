@@ -35,4 +35,21 @@ class OpeningTreeTest {
             "b8c6",
         )?.let { tree.child(it, "f1c4") })
     }
+
+    @Test
+    fun catalogPutsCommonBeginnerOpeningsFirst() {
+        val lines = OpeningTree.load().lines()
+        assertEquals(80, lines.size)
+        // 每条路线都归到某一组（新加思路卡时要同步 OpeningCatalog.GROUPS）
+        assertTrue(lines.all { OpeningCatalog.groupOf(it) != null }, lines.filter { OpeningCatalog.groupOf(it) == null }.joinToString { it.familyId })
+        assertEquals("Italian Game", lines.first().nameEn)
+        assertEquals("主线", lines.first().shortZh)
+        assertEquals("London System", lines.first { it.familyId != "italian-game" }.nameEn)
+        // 新手推荐都能找到
+        val names = lines.map { it.nameEn }.toSet()
+        assertTrue(OpeningCatalog.BEGINNER_PICKS.all { it in names }, OpeningCatalog.BEGINNER_PICKS.filterNot { it in names }.joinToString())
+        // 组内短的在前：西西里第一条是 1.e4 c5
+        assertEquals(2, lines.first { it.familyId == "sicilian-defense" }.moves.size)
+        assertEquals("双马防御，炸肝攻击", lines.first { it.nameEn.endsWith("Fried Liver Attack") }.shortZh)
+    }
 }

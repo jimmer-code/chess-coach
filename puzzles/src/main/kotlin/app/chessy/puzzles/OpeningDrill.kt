@@ -51,7 +51,7 @@ class OpeningDrill(
     private var pending: OpeningSubmit.NeedsJudge? = null
     private var pendingKey: String? = null
     private var playedOutside: String? = null
-    private var hintUsed = false
+    private val missedKeys = HashSet<String>()
 
     val state: OpeningDrillState
         get() = OpeningDrillState(
@@ -158,17 +158,51 @@ class OpeningDrill(
         pendingKey = null
     }
 
-    /** 提示库内最常见着法，并把本次训练标成有错。 */
+    /** 这一步该走的库内着法（路线上的那步，延伸段是最常见的那步）。不计错，给"跟着走"用。 */
+    fun expectedMove(): String? {
+        if (turn() != OpeningDrillTurn.YOU || pending != null) return null
+        return if (routeIndex < line.moves.size) line.moves[routeIndex] else bestMove()
+    }
+
+    /** 这步在不在库里（路线段只认路线那步，延伸段认子树里的任何一步）。不改状态。 */
+    fun isBookMove(uci: String): Boolean {
+        if (turn() != OpeningDrillTurn.YOU || pending != null) return false
+        return if (routeIndex < line.moves.size) uci == line.moves[routeIndex]
+        else subtree.children[key]?.containsKey(uci) == true
+    }
+
+    /** 提示库内最常见着法，并记一次错（同一局面多次提示 / 走错只算一次）。 */
     fun hint(): String? {
-        if (turn() != OpeningDrillTurn.YOU) return null
-        val move = if (routeIndex < line.moves.size) line.moves[routeIndex] else bestMove()
-        if (move != null && !hintUsed) {
-            hintUsed = true
+        val move = expectedMove() ?: return null
+        markMiss()
+        return move
+    }
+
+    /**
+     * 走了路线 / 库外的着法：记一次错（同一局面只算一次），局面不动，返回该走的那步。
+     * 不经过 [play] / [resolve]，调用方直接把棋子弹回去。
+     */
+    fun miss(): String? {
+        val move = expectedMove() ?: return null
+        markMiss()
+        return move
+    }
+
+    private fun markMiss() {
+        if (missedKeys.add(key)) {
             failed = true
             wrongMoves++
         }
-        return move
     }
+
+    /** 你这一方在路线段一共要走几步、已经走了几步。 */
+    fun yourRouteMoves(): Int = line.moves.indices.count { colorAt(it) == line.side }
+
+    fun yourRouteMovesDone(): Int = (0 until routeIndex.coerceAtMost(line.moves.size)).count { colorAt(it) == line.side }
+
+    private fun colorAt(index: Int): Color = if (index % 2 == 0) Color.WHITE else Color.BLACK
+
+    val maxExtension: Int get() = maxExtensionMoves
 
     fun isFinished(): Boolean = turn() == OpeningDrillTurn.FINISHED
 

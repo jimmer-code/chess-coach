@@ -251,7 +251,11 @@ private fun ChessyNavHost(
                     controller = openingDrill,
                     routeId = id,
                     onBack = { navController.popBackStack() },
-                    onList = { navController.popBackStack() },
+                    onOpenRoute = { next ->
+                        navController.navigate(PracticeRoutes.openingDrill(next)) {
+                            popUpTo(PracticeRoutes.OPENING_DRILL) { inclusive = true }
+                        }
+                    },
                 )
             }
         }
