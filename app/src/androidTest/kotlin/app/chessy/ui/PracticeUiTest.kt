@@ -120,6 +120,18 @@ class PracticeUiTest {
     }
 
     @Test(timeout = 120_000)
+    fun solveFirstTry_showsSolvedResult() {
+        openMidFork()
+        compose.runOnIdle { practice.play("d1d8") }
+        waitFor(PuzzleStatus.FINISHED)
+
+        compose.onNodeWithTag("puzzle_result").assertIsDisplayed()
+        compose.onNodeWithText("一次做对").assertIsDisplayed()
+        compose.onNodeWithTag("puzzle_rating_change").assertIsDisplayed()
+        compose.onNodeWithText("812 → 820").assertIsDisplayed()
+    }
+
+    @Test(timeout = 120_000)
     fun daily_tenPuzzles_reachesEmpty() {
         compose.onNodeWithTag("home_practice").performClick()
         compose.onNodeWithTag("practice_daily").performClick()
