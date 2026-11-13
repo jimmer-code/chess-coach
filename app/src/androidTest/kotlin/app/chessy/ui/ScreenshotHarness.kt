@@ -38,6 +38,11 @@ import app.chessy.game.SavedGameSummary
 import app.chessy.game.SideChoice
 import app.chessy.game.WhySource
 import app.chessy.game.WhyView
+import app.chessy.practice.FakePracticeController
+import app.chessy.practice.PracticeController
+import app.chessy.practice.PracticeMode
+import app.chessy.practice.PuzzleStatus
+import app.chessy.ui.practice.PracticeRoutes
 import app.chessy.ui.settings.NewGamePrefs
 import app.chessy.ui.settings.SettingsRepository
 import app.chessy.ui.settings.SkinMode
@@ -398,12 +403,149 @@ class ScreenshotHarness {
         ScriptedController(initialState = italianGame())
     }
 
+    // ---------- M2.5 练习 ----------
+
+    @Test(timeout = 120_000)
+    fun practiceHome_light() = capture(
+        "practice_home_light", PracticeRoutes.PRACTICE, practice = FakePracticeController(stepDelayMs = 0),
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun practiceHome_dark() = capture(
+        "practice_home_dark", PracticeRoutes.PRACTICE, practice = FakePracticeController(stepDelayMs = 0),
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun practiceHomeSections_light() = capture(
+        "practice_home_sections_light", PracticeRoutes.PRACTICE,
+        practice = FakePracticeController(stepDelayMs = 0),
+        actions = { rule ->
+            rule.onNodeWithTag("practice_entry_end-mix").performScrollTo()
+            rule.waitForIdle()
+        },
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun practiceHomeSections_dark() = capture(
+        "practice_home_sections_dark", PracticeRoutes.PRACTICE,
+        practice = FakePracticeController(stepDelayMs = 0),
+        actions = { rule ->
+            rule.onNodeWithTag("practice_entry_end-mix").performScrollTo()
+            rule.waitForIdle()
+        },
+    ) { repo ->
+        repo.applyTheme(SkinMode.DARK)
+        ScriptedController()
+    }
+
+    @Test(timeout = 120_000)
+    fun puzzleYourTurn_light() {
+        val practice = FakePracticeController(stepDelayMs = 0)
+        capture(
+            "puzzle_your_turn_light", PracticeRoutes.puzzle(PracticeMode.Daily), practice = practice,
+            actions = { rule ->
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.YOUR_TURN }
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.WOOD)
+            ScriptedController()
+        }
+    }
+
+    @Test(timeout = 120_000)
+    fun puzzleYourTurn_dark() {
+        val practice = FakePracticeController(stepDelayMs = 0)
+        capture(
+            "puzzle_your_turn_dark", PracticeRoutes.puzzle(PracticeMode.Daily), practice = practice,
+            actions = { rule ->
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.YOUR_TURN }
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.DARK)
+            ScriptedController()
+        }
+    }
+
+    @Test(timeout = 120_000)
+    fun puzzleWrong_light() {
+        val practice = FakePracticeController(stepDelayMs = 0)
+        capture(
+            "puzzle_wrong_light", PracticeRoutes.puzzle(PracticeMode.Daily), practice = practice,
+            actions = { rule ->
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.YOUR_TURN }
+                rule.runOnIdle { practice.play("g1f1") }
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.WRONG }
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.WOOD)
+            ScriptedController()
+        }
+    }
+
+    @Test(timeout = 120_000)
+    fun puzzleWrong_dark() {
+        val practice = FakePracticeController(stepDelayMs = 0)
+        capture(
+            "puzzle_wrong_dark", PracticeRoutes.puzzle(PracticeMode.Daily), practice = practice,
+            actions = { rule ->
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.YOUR_TURN }
+                rule.runOnIdle { practice.play("g1f1") }
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.WRONG }
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.DARK)
+            ScriptedController()
+        }
+    }
+
+    @Test(timeout = 120_000)
+    fun puzzleFinished_light() {
+        val practice = FakePracticeController(stepDelayMs = 0)
+        capture(
+            "puzzle_finished_light", PracticeRoutes.puzzle(PracticeMode.Daily), practice = practice,
+            actions = { rule ->
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.YOUR_TURN }
+                rule.runOnIdle { practice.showSolution() }
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.FINISHED }
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.WOOD)
+            ScriptedController()
+        }
+    }
+
+    @Test(timeout = 120_000)
+    fun puzzleFinished_dark() {
+        val practice = FakePracticeController(stepDelayMs = 0)
+        capture(
+            "puzzle_finished_dark", PracticeRoutes.puzzle(PracticeMode.Daily), practice = practice,
+            actions = { rule ->
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.YOUR_TURN }
+                rule.runOnIdle { practice.showSolution() }
+                rule.waitUntil(10_000) { practice.state.value.status == PuzzleStatus.FINISHED }
+            },
+        ) { repo ->
+            repo.applyTheme(SkinMode.DARK)
+            ScriptedController()
+        }
+    }
+
     // ---------- 渲染 + 截图 ----------
 
     private fun capture(
         name: String,
         route: String = Routes.HOME,
         coach: CoachUiState? = null,
+        practice: PracticeController? = null,
         actions: (ComposeTestRule) -> Unit = {},
         setup: (SettingsRepository) -> GameController,
     ) {
@@ -417,6 +559,7 @@ class ScreenshotHarness {
                 settings = repo,
                 startRoute = route,
                 coach = coachController,
+                practice = practice,
             )
         }
         compose.waitForIdle()
