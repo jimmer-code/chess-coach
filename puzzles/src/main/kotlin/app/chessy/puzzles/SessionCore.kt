@@ -3,18 +3,8 @@ package app.chessy.puzzles
 import app.chessy.core.Color
 import app.chessy.core.Move
 import app.chessy.core.Position
-import java.util.Collections
-import java.util.WeakHashMap
 
-/*
- * PuzzleSession 的实现。契约文件 PuzzlesApi.kt 里不能加字段，
- * 所以会话状态挂在 SessionCore 上，用弱键的表按会话对象存取（会话回收时状态一起释放）。
- * 和契约一样：线程不安全，由调用方在同一线程上用。
- */
-private val cores = Collections.synchronizedMap(WeakHashMap<PuzzleSession, SessionCore>())
-
-internal fun PuzzleSession.core(): SessionCore =
-    cores.getOrPut(this) { SessionCore(puzzle) }
+/* PuzzleSession 的实现（PuzzleSession 持有一个 SessionCore）。线程不安全，由调用方在同一线程上用。 */
 
 /**
  * 一道题的判题状态机。
@@ -29,7 +19,8 @@ internal class SessionCore(val puzzle: Puzzle) {
     private var cursor = 0
     private var offScript: Position? = null
     private var offScriptUci: String? = null
-    private var hintCount = 0
+    /** 上次提示时的 cursor：同一步第一次标子、再点画箭头，走到下一步重新从标子开始。 */
+    private var hintedAt = -1
     private var pending: Submit.NeedsJudge? = null
 
     var status = SessionStatus.YOUR_TURN
@@ -123,7 +114,9 @@ internal class SessionCore(val puzzle: Puzzle) {
         if (status != SessionStatus.YOUR_TURN) return null
         failed = true
         val answer = puzzle.moves[cursor]
-        return if (hintCount++ == 0) {
+        val first = hintedAt != cursor
+        hintedAt = cursor
+        return if (first) {
             PuzzleHint.Piece(answer.substring(0, 2))
         } else {
             PuzzleHint.Arrow(answer.substring(0, 2), answer.substring(2, 4))

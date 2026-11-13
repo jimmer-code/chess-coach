@@ -257,7 +257,8 @@ class PuzzleSessionTest {
         assertEquals(PuzzleHint.Arrow("d2", "d4"), s.hint())
         assertTrue(s.failed)
         s.submit("d2d4")
-        // 提示按整个会话计"第一次"，后续都是 Arrow（按新答案走）
+        // 每一步重新从标子开始
+        assertEquals(PuzzleHint.Piece("c3"), s.hint())
         assertEquals(PuzzleHint.Arrow("c3", "d4"), s.hint())
         s.submit("c3d4")
         assertEquals(SessionStatus.FINISHED, s.status)

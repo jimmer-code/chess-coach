@@ -91,47 +91,49 @@ enum class SessionStatus {
  * 线程不安全，由调用方在同一线程上用。
  */
 class PuzzleSession(val puzzle: Puzzle) {
+    private val core = SessionCore(puzzle)
+
     /** 解题方（moves[0] 之后轮到走的一方）。 */
-    val solver: Color get() = core().solver
+    val solver: Color get() = core.solver
 
     /** 出题局面（走完 moves[0]）。 */
-    val startFen: String get() = core().startFen
+    val startFen: String get() = core.startFen
 
     /** 当前局面。 */
-    val fen: String get() = core().fen
+    val fen: String get() = core.fen
 
     /** 当前局面的上一步（UCI），用于高亮；出题局面时是 moves[0]。 */
-    val lastMove: String? get() = core().lastMove
+    val lastMove: String? get() = core.lastMove
 
-    val status: SessionStatus get() = core().status
+    val status: SessionStatus get() = core.status
 
     /** 是否已记为没做对：走错过、用过提示或看过答案（任一次即为 true，retry 不清除）。 */
-    val failed: Boolean get() = core().failed
+    val failed: Boolean get() = core.failed
 
     /** 是否一次做对（FINISHED 且 !failed）。 */
-    val solvedClean: Boolean get() = core().solvedClean
+    val solvedClean: Boolean get() = core.solvedClean
 
     /** 人方走一步。只在 YOUR_TURN 时有效，否则返回 Illegal。 */
-    fun submit(uci: String): Submit = core().submit(uci)
+    fun submit(uci: String): Submit = core.submit(uci)
 
     /**
      * 引擎判断后的结论。[answer] = 答案那步的判断，[played] = 人方这步的判断（同一局面）。
      * 规则见 [Judging.alternativeOk]；最后一步同样好 → AlternativeSolved（FINISHED）；中间步同样好 → AlsoGoodTryAgain；否则 Wrong。
      */
     fun resolve(pending: Submit.NeedsJudge, answer: MoveJudgement, played: MoveJudgement): Judged =
-        core().resolve(pending, answer, played)
+        core.resolve(pending, answer, played)
 
     /** 走错后退回出错前的局面（YOUR_TURN）。其他状态无效果。 */
-    fun retry(): Unit = core().retry()
+    fun retry(): Unit = core.retry()
 
     /** 提示：第一次 Piece，之后都是 Arrow。会把 [failed] 置为 true。非 YOUR_TURN 返回 null。 */
-    fun hint(): PuzzleHint? = core().hint()
+    fun hint(): PuzzleHint? = core.hint()
 
     /**
      * 看答案：从当前局面（WRONG 时先退回出错前）到解完的剩余着法（人方、对方交替，UCI）。
      * 调用后 status = FINISHED、failed = true、[fen] 是解完后的局面。
      */
-    fun solution(): List<String> = core().solution()
+    fun solution(): List<String> = core.solution()
 }
 
 /** "走了别的但同样好"的判定（PLAN ⑧）。 */
