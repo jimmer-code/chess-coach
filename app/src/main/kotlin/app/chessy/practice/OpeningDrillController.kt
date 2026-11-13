@@ -224,9 +224,24 @@ class RealOpeningDrillController(
                 cardIdeas = route.card.ideas,
                 cardTraps = route.card.traps,
             )
+            prewarm(route, tree)
             advanceOpponent()
         }
     }
+
+    private suspend fun maiaWeights(key: String, candidates: List<String>): Map<String, Double> =
+        cachedWeights[key] ?: runCatching { maia.weights(key, candidates, rating) }
+            .getOrDefault(emptyMap()).also { cachedWeights[key] = it }
+
+    /** 后台先算好路线终点的 Maia 概率（延伸段对方的第一步要用），顺便把模型加载起来。 */
+    private fun prewarm(route: OpeningLine, tree: OpeningTree) {
+        if (cachedWeights.containsKey(route.id)) return
+        val candidates = tree.subtree(route).children[route.id]?.keys?.toList().orEmpty()
+        if (candidates.size < 2 || route.side == sideToMove(route.id)) return
+        scope.launch(ioDispatcher) { maiaWeights(route.id, candidates) }
+    }
+
+    private fun sideToMove(key: String): Color = if (key.split(' ').getOrNull(1) == "b") Color.BLACK else Color.WHITE
 
     override fun play(uci: String) {
         val d = drill ?: return
@@ -309,11 +324,12 @@ class RealOpeningDrillController(
             _state.value = _state.value.copy(status = OpeningDrillStatus.OPPONENT, legalMoves = emptyMap(), overlay = BoardOverlay.NONE)
             delay(replyMs)
             val key = d.state.positionKey
-            val weights = cachedWeights[key] ?: runCatching {
-                maia.weights(key, candidates.map { it.uci }, rating)
-            }.getOrDefault(emptyMap()).also { cachedWeights[key] = it }
-            // 固定走 Maia 概率最高的那步：学习遍和凭记忆走看到同一条线，复习才有意义。
-            val move = candidates.maxByOrNull { weights[it.uci] ?: 0.0 }?.uci ?: break
+            // 只有一个候选（路线段）就不用问 Maia——冷启动加载模型要 1 秒多。
+            // 有多个候选时固定走 Maia 概率最高的那步：学习遍和凭记忆走看到同一条线，复习才有意义。
+            val move = if (candidates.size == 1) candidates.single().uci else {
+                val weights = maiaWeights(key, candidates.map { it.uci })
+                candidates.maxByOrNull { weights[it.uci] ?: 0.0 }?.uci
+            } ?: break
             if (!d.opponentMove(move)) break
             apply(move)
         }

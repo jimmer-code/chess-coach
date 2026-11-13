@@ -105,15 +105,17 @@ class OpeningTree private constructor(state: State) {
 
             val edges = LinkedHashMap<String, LinkedHashMap<String, String>>()
             val paths = LinkedHashMap<String, List<String>>()
-            val allPaths = ArrayList<List<String>>()
-            val prefixPositions = HashMap<String, Position>().apply { put("", Position.START) }
+            // 每条线的局面键只算一次（原来每条路线都把 3865 条线重算一遍，手机冷启动要好几秒）
+            val allPaths = ArrayList<Pair<List<String>, List<String>>>()
+            val prefixKeys = HashMap<String, Pair<Position, String>>()
+            val positionById = HashMap<String, List<*>>()
             for (rawPosition in positions) {
                 val p = rawPosition as List<*>
+                positionById.putIfAbsent(p[0] as String, p)
                 val moves = (p[2] as String).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-                val keys = pathKeys(moves, prefixPositions)
-                if (keys == null) continue
+                val keys = pathKeys(moves, prefixKeys) ?: continue
                 paths.putIfAbsent(p[0] as String, moves)
-                allPaths += moves
+                allPaths += moves to keys
                 for (i in moves.indices) {
                     edges.getOrPut(keys[i]) { LinkedHashMap() }[moves[i]] = keys[i + 1]
                 }
@@ -123,7 +125,7 @@ class OpeningTree private constructor(state: State) {
 
             val lines = cards.entries.mapIndexedNotNull { index, (key, card) ->
                 val moves = paths[key] ?: return@mapIndexedNotNull null
-                val pos = positions.firstOrNull { (it as List<*>)[0] == key } as? List<*> ?: return@mapIndexedNotNull null
+                val pos = positionById[key] ?: return@mapIndexedNotNull null
                 val name = names[(pos[1] as Number).toInt()] as Map<*, *>
                 val family = name["fam"] as String
                 val nameZh = name["zh"] as String
@@ -142,20 +144,26 @@ class OpeningTree private constructor(state: State) {
                 )
             }.let(OpeningCatalog::sort)
 
-            val subtrees = lines.associate { line ->
-                val keys = LinkedHashSet<String>()
-                val childMap = LinkedHashMap<String, LinkedHashMap<String, String>>()
-                for (moves in allPaths) {
-                    val path = pathKeys(moves, prefixPositions) ?: continue
-                    val start = path.indexOf(line.id)
-                    if (start < 0) continue
+            val lineIds = lines.mapTo(HashSet()) { it.id }
+            val subKeys = HashMap<String, LinkedHashSet<String>>()
+            val subChildren = HashMap<String, LinkedHashMap<String, LinkedHashMap<String, String>>>()
+            for ((moves, path) in allPaths) {
+                for ((start, k) in path.withIndex()) {
+                    if (k !in lineIds) continue
+                    val keys = subKeys.getOrPut(k) { LinkedHashSet() }
+                    val childMap = subChildren.getOrPut(k) { LinkedHashMap() }
                     for (i in start until path.lastIndex) {
                         keys += path[i]
                         childMap.getOrPut(path[i]) { LinkedHashMap() }[moves[i]] = path[i + 1]
                     }
                     keys += path.last()
                 }
-                line.id to OpeningSubtree(keys, childMap.mapValues { it.value.toMap() })
+            }
+            val subtrees = lines.associate { line ->
+                line.id to OpeningSubtree(
+                    subKeys[line.id].orEmpty(),
+                    subChildren[line.id].orEmpty().mapValues { it.value.toMap() },
+                )
             }
             return State(nodes, lines, subtrees)
         }
@@ -166,19 +174,21 @@ class OpeningTree private constructor(state: State) {
             return if (i < 0) "主线" else nameZh.substring(i + 1).trim()
         }
 
-        private fun pathKeys(moves: List<String>, prefixPositions: MutableMap<String, Position>): List<String>? {
+        private fun pathKeys(moves: List<String>, cache: MutableMap<String, Pair<Position, String>>): List<String>? {
             val result = ArrayList<String>(moves.size + 1)
-            var pos = prefixPositions[""] ?: Position.START
+            var pos = Position.START
+            result += cache.getOrPut("") { pos to key(pos) }.second
             val prefix = StringBuilder()
-            result += key(pos)
             return try {
                 for (uci in moves) {
                     if (prefix.isNotEmpty()) prefix.append(' ')
                     prefix.append(uci)
-                    pos = prefixPositions[prefix.toString()] ?: pos.play(Move.parseUci(uci)).also {
-                        prefixPositions[prefix.toString()] = it
+                    val hit = cache.getOrPut(prefix.toString()) {
+                        val next = pos.play(Move.parseUci(uci))
+                        next to key(next)
                     }
-                    result += key(pos)
+                    pos = hit.first
+                    result += hit.second
                 }
                 result
             } catch (_: Exception) {
