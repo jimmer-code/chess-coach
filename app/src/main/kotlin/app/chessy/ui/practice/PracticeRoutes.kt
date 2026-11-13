@@ -9,6 +9,9 @@ import app.chessy.practice.PracticeMode
  */
 object PracticeRoutes {
     const val PRACTICE = "practice"
+    const val OPENING_LIST = "opening_routes"
+    const val OPENING_DRILL = "opening_drill/{route}"
+    const val OPENING_ARG = "route"
 
     /** 做题页路由里的参数名：`puzzle/{mode}`，值由 [puzzle] 生成。 */
     const val MODE_ARG = "mode"
@@ -24,6 +27,8 @@ object PracticeRoutes {
 
     /** 做题页的具体路由，例如 `puzzle/daily`、`puzzle/cat:mid-fork`。 */
     fun puzzle(mode: PracticeMode): String = "$PUZZLE_PREFIX/${encode(mode)}"
+
+    fun openingDrill(routeId: String): String = "opening_drill/${Uri.encode(routeId)}"
 
     fun encode(mode: PracticeMode): String = when (mode) {
         PracticeMode.Daily -> DAILY

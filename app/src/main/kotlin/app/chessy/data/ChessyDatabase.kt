@@ -84,14 +84,21 @@ interface PracticeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putDailySet(entity: DailySetEntity)
+
+    @Query("SELECT * FROM opening_drills")
+    suspend fun openingDrills(): List<OpeningDrillEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOpeningDrill(entity: OpeningDrillEntity)
 }
 
 @Database(
     entities = [
         GameEntity::class, RatingEntity::class, OpeningRecordEntity::class,
         PuzzleRatingEntity::class, PuzzleAttemptEntity::class, ReviewItemEntity::class, DailySetEntity::class,
+        OpeningDrillEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class ChessyDatabase : RoomDatabase() {
@@ -124,6 +131,15 @@ abstract class ChessyDatabase : RoomDatabase() {
             }
         }
 
+        /** 2 → 3：开局路线训练进度，保留所有旧表和旧数据。 */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `opening_drills` (`routeId` TEXT NOT NULL, `stage` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `runs` INTEGER NOT NULL, `cleanRuns` INTEGER NOT NULL, `lastAt` INTEGER NOT NULL, `mastered` INTEGER NOT NULL, PRIMARY KEY(`routeId`))"
+                )
+            }
+        }
+
         @Volatile
         private var instance: ChessyDatabase? = null
 
@@ -132,6 +148,7 @@ abstract class ChessyDatabase : RoomDatabase() {
             return synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, ChessyDatabase::class.java, NAME)
                     .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

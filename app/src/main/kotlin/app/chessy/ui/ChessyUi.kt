@@ -31,6 +31,7 @@ import app.chessy.game.CoachController
 import app.chessy.game.CoachPrefs
 import app.chessy.game.GameController
 import app.chessy.practice.PracticeController
+import app.chessy.practice.OpeningDrillController
 import app.chessy.ui.board.BoardSkin
 import app.chessy.ui.game.GameScreen
 import app.chessy.ui.game.GameViewModel
@@ -41,6 +42,8 @@ import app.chessy.ui.newgame.NewGameViewModel
 import app.chessy.ui.practice.PracticeRoutes
 import app.chessy.ui.practice.PracticeScreen
 import app.chessy.ui.practice.PuzzleScreen
+import app.chessy.ui.practice.OpeningRouteListScreen
+import app.chessy.ui.practice.OpeningDrillScreen
 import app.chessy.ui.settings.AppSettings
 import app.chessy.ui.settings.BoardStyle
 import app.chessy.ui.settings.SettingsRepository
@@ -72,6 +75,7 @@ fun ChessyUi(
     coach: CoachController? = null,
     /** 练习控制器；为 null 时走 AppGraph.practiceController(context)。测试和截图可以传自己的。 */
     practice: PracticeController? = null,
+    openingDrill: OpeningDrillController? = null,
 ) {
     val systemDark = isSystemInDarkTheme()
     val appSettings by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -91,6 +95,7 @@ fun ChessyUi(
     val sounds = remember { GameSounds(context.applicationContext) }
     val coachController = remember(coach) { coach ?: AppGraph.coachController(context) }
     val practiceController = remember(practice) { practice ?: AppGraph.practiceController(context) }
+    val openingController = remember(openingDrill) { openingDrill ?: AppGraph.openingDrillController(context) }
     val coachPrefs = CoachPrefs(
         showNumbers = appSettings.showEvalNumbers,
         allowOnline = appSettings.allowOnlineExplain,
@@ -98,6 +103,9 @@ fun ChessyUi(
     // App 启动时调一次；设置里的两个教练开关变化时再调。
     LaunchedEffect(coachController, coachPrefs) {
         coachController.setPreferences(coachPrefs)
+    }
+    LaunchedEffect(openingController) {
+        openingController.refreshHome()
     }
     DisposableEffect(Unit) {
         onDispose { sounds.release() }
@@ -117,6 +125,7 @@ fun ChessyUi(
                     startRoute = startRoute,
                     coach = coachController,
                     practice = practiceController,
+                    openingDrill = openingController,
                 )
             }
         }
@@ -143,6 +152,7 @@ private fun ChessyNavHost(
     startRoute: String,
     coach: CoachController,
     practice: PracticeController,
+    openingDrill: OpeningDrillController,
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
@@ -216,7 +226,34 @@ private fun ChessyNavHost(
                 onStart = { mode ->
                     navController.navigate(PracticeRoutes.puzzle(mode)) { launchSingleTop = true }
                 },
+                openingHome = openingDrill.home.collectAsStateWithLifecycle().value,
+                onOpeningRoutes = { navController.navigate(PracticeRoutes.OPENING_LIST) },
             )
+        }
+
+        composable(PracticeRoutes.OPENING_LIST) {
+            OpeningRouteListScreen(
+                controller = openingDrill,
+                onBack = { navController.popBackStack() },
+                onStart = { id -> navController.navigate(PracticeRoutes.openingDrill(id)) },
+            )
+        }
+
+        composable(
+            PracticeRoutes.OPENING_DRILL,
+            arguments = listOf(navArgument(PracticeRoutes.OPENING_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            val id = entry.arguments?.getString(PracticeRoutes.OPENING_ARG)
+            if (id.isNullOrBlank()) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            } else {
+                OpeningDrillScreen(
+                    controller = openingDrill,
+                    routeId = id,
+                    onBack = { navController.popBackStack() },
+                    onList = { navController.popBackStack() },
+                )
+            }
         }
 
         composable(

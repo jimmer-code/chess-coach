@@ -49,6 +49,7 @@ class MigrationTest {
         // ---- 2. Room 按 v2 打开 → 跑 MIGRATION_1_2 ----
         val db = Room.databaseBuilder(ctx, ChessyDatabase::class.java, name)
             .addMigrations(ChessyDatabase.MIGRATION_1_2)
+            .addMigrations(ChessyDatabase.MIGRATION_2_3)
             .build()
 
         // 旧数据都在
@@ -77,6 +78,15 @@ class MigrationTest {
         assertEquals(1500, db.practiceDao().skill()!!.rating)
 
         db.close()
+
+        // ---- 3. 从真实 v2 库升级到 v3，旧数据和新表都保留 ----
+        val db3 = Room.databaseBuilder(ctx, ChessyDatabase::class.java, name)
+            .addMigrations(ChessyDatabase.MIGRATION_2_3)
+            .build()
+        assertNotNull(db3.gameDao().byId(7))
+        assertEquals(1500, db3.ratingDao().get()!!.rating)
+        assertTrue(db3.practiceDao().openingDrills().isEmpty())
+        db3.close()
         ctx.getDatabasePath(name).delete()
     }
 }
