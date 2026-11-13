@@ -597,6 +597,14 @@ class ScreenshotHarness {
         onMain { p.askWhy() }
         compose.waitUntil(60_000) { p.state.value.walk != null }
         shot("real_puzzle_why")
+        // 下一题直接看答案：打开一步一页的讲解，翻到最后一页
+        onMain { p.dismissWhy(); p.next() }
+        compose.waitUntil(60_000) { p.state.value.status == PuzzleStatus.YOUR_TURN }
+        onMain { p.showSolution() }
+        compose.waitUntil(60_000) { p.state.value.walk != null }
+        shot("real_puzzle_answer")
+        compose.onNodeWithTag("btn_walk_next").performClick()
+        shot("real_puzzle_answer2")
     }
 
     private fun capture(

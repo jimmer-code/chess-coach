@@ -105,6 +105,7 @@ object AppGraph {
                     bank = SqlitePuzzleBank(app),
                     store = RoomPracticeStore(db),
                     judger = SfPuzzleJudger(engine(app)),
+                    onActive = { engine(app).setPracticeActive(it) },
                 )
             }.also { practice = it }
         }

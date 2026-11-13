@@ -253,18 +253,32 @@ class RealPracticeControllerTest {
     }
 
     @Test
-    fun `severe judge failure falls back to wrong without arrow`() = runTest {
+    fun `judge unavailable is neutral retry not a mistake`() = runTest {
         val judger = FakeJudger().apply { unavailable = true }
-        val c = controller(FakeBank(listOf(p1)), FakeStore(), judger)
+        val active = mutableListOf<Boolean>()
+        val c = RealPracticeController(
+            bank = FakeBank(listOf(p1)), store = FakeStore(), judger = judger,
+            mainDispatcher = StandardTestDispatcher(testScheduler),
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            nowMs = { NOW }, day = { DAY }, onActive = { active += it },
+        )
         c.start(PracticeMode.Category("mid-mate"))
         advanceUntilIdle()
         val fen = c.state.value.fen
         c.play(nonAnswerMove(fen, "d1d8"))
         advanceUntilIdle()
-        val st = c.state.value
-        assertEquals(PuzzleStatus.WRONG, st.status)
-        assertTrue(st.overlay.arrows.isEmpty(), "温控不算时不画惩罚箭头")
-        assertEquals("不对，这里一步就能将杀。", st.bubble!!.text)
+        var st = c.state.value
+        assertEquals(PuzzleStatus.YOUR_TURN, st.status, "算不出来不能判错")
+        assertEquals(fen, st.fen, "退回出题局面")
+        assertTrue(st.overlay.arrows.isEmpty())
+        assertEquals("这步不是答案，再想想", st.bubble!!.text)
+        c.play("d1d8")
+        advanceUntilIdle()
+        st = c.state.value
+        assertEquals(PuzzleStatus.FINISHED, st.status)
+        assertTrue(st.result!!.solved, "引擎没算出来的那步不算错")
+        c.leave()
+        assertEquals(listOf(true, false), active, "进出做题页通知暂停教练")
     }
 
     @Test
@@ -292,11 +306,16 @@ class RealPracticeControllerTest {
         c.start(PracticeMode.Category("mid-fork"))
         advanceUntilIdle()
         c.showSolution()
-        assertEquals(PuzzleStatus.SOLUTION, c.state.value.status)
         advanceUntilIdle()
         val st = c.state.value
         assertEquals(PuzzleStatus.FINISHED, st.status)
         assertTrue(!st.result!!.solved)
+        // 直接打开讲解：题目页 + 每步一页，主题写在最后一页
+        val walk = st.walk!!
+        assertEquals(p4.moves.size, walk.steps.size)
+        assertEquals("题目", walk.steps.first().title)
+        assertTrue(walk.steps[1].title.startsWith("第 1 步"))
+        assertTrue("双击" in walk.steps.last().text, walk.steps.last().text)
         // 演示完停在终局（f6e8 走完后的局面）
         val expect = Position.fromFen(p4.fen)
         var pos = expect

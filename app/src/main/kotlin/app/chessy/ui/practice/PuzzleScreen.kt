@@ -229,6 +229,7 @@ private fun CompactPuzzle(
                 onClose = onWalkClose,
                 modifier = Modifier.fillMaxWidth().height(100.dp),
                 maxLines = 2,
+                showNav = false,
             )
         } else {
             Box(Modifier.fillMaxWidth().height(50.dp)) {
@@ -250,6 +251,10 @@ private fun CompactPuzzle(
             onRetry = onRetry,
             onNext = onNext,
             onWhy = onWhy,
+            walkIndex = walkIndex,
+            walkSize = walk?.steps?.size ?: 0,
+            onWalkIndex = onIndex,
+            onWalkClose = onWalkClose,
             modifier = Modifier.padding(bottom = 4.dp),
         )
     }
@@ -333,6 +338,7 @@ private fun WidePuzzle(
                     onClose = onWalkClose,
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 8,
+                    showNav = false,
                 )
             } else {
                 Box(Modifier.fillMaxWidth().height(58.dp)) {
@@ -354,6 +360,10 @@ private fun WidePuzzle(
                 onRetry = onRetry,
                 onNext = onNext,
                 onWhy = onWhy,
+                walkIndex = walkIndex,
+                walkSize = walk?.steps?.size ?: 0,
+                onWalkIndex = onIndex,
+                onWalkClose = onWalkClose,
                 vertical = true,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
@@ -616,10 +626,31 @@ private fun PuzzleActions(
     onNext: () -> Unit,
     onWhy: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 答案讲解打开时（walkSize > 0）按钮换成大号的"上一步 / 下一步"（Jimmy：卡片上的小箭头不好按）。 */
+    walkIndex: Int = 0,
+    walkSize: Int = 0,
+    onWalkIndex: (Int) -> Unit = {},
+    onWalkClose: () -> Unit = {},
     vertical: Boolean = false,
 ) {
     val buttons: @Composable (Modifier) -> Unit = { each ->
-        when (status) {
+        if (walkSize > 0) {
+            PillButton(
+                text = "上一步",
+                onClick = { onWalkIndex(walkIndex - 1) },
+                modifier = each.testTag("btn_walk_prev"),
+                enabled = walkIndex > 0,
+                height = 46.dp,
+            )
+            val last = walkIndex >= walkSize - 1
+            PillButton(
+                text = if (last) "看完了" else "下一步",
+                onClick = { if (last) onWalkClose() else onWalkIndex(walkIndex + 1) },
+                modifier = each.testTag("btn_walk_next"),
+                primary = true,
+                height = 46.dp,
+            )
+        } else when (status) {
             PuzzleStatus.FINISHED -> {
                 PillButton(
                     text = "下一题",
@@ -636,17 +667,18 @@ private fun PuzzleActions(
                 )
             }
             PuzzleStatus.WRONG -> {
+                // Jimmy：看答案在左、再试一次在右
+                PillButton(
+                    text = "看答案",
+                    onClick = onSolution,
+                    modifier = each.testTag("btn_solution"),
+                    height = 46.dp,
+                )
                 PillButton(
                     text = "再试一次",
                     onClick = onRetry,
                     modifier = each.testTag("btn_retry"),
                     primary = true,
-                    height = 46.dp,
-                )
-                PillButton(
-                    text = "看答案",
-                    onClick = onSolution,
-                    modifier = each.testTag("btn_solution"),
                     height = 46.dp,
                 )
             }

@@ -563,6 +563,8 @@ fun WalkCard(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     maxLines: Int = 3,
+    /** false = 不画卡片上的小翻页箭头（做题页用下面的大按钮翻页）。 */
+    showNav: Boolean = true,
 ) {
     val p = chessyPalette()
     val n = walk.steps.size
@@ -586,9 +588,15 @@ fun WalkCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                WalkNav(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "上一页", index > 0, "walk_prev") { onIndex(index - 1) }
+                if (showNav) {
+                    WalkNav(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "上一页", index > 0, "walk_prev") { onIndex(index - 1) }
+                }
                 Text("${index + 1}/$n", color = p.textTertiary, fontSize = 11.sp, modifier = Modifier.testTag("walk_count"))
-                WalkNav(Icons.AutoMirrored.Filled.KeyboardArrowRight, "下一页", index < n - 1, "walk_next") { onIndex(index + 1) }
+                if (showNav) {
+                    WalkNav(Icons.AutoMirrored.Filled.KeyboardArrowRight, "下一页", index < n - 1, "walk_next") { onIndex(index + 1) }
+                } else {
+                    Spacer(Modifier.width(8.dp))
+                }
                 Box(
                     Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose).testTag("walk_close"),
                     contentAlignment = Alignment.Center,

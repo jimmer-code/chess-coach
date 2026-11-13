@@ -52,6 +52,14 @@ class EngineHub(
     /** App 是否在前台（onAppBackground/onAppForeground 驱动），M2 教练层据此停 / 恢复分析。 */
     override val inForeground: StateFlow<Boolean> = _inForeground
 
+    private val _practiceActive = MutableStateFlow(false)
+    override val coachPaused: StateFlow<Boolean> = _practiceActive
+
+    /** 练习页进出时调用：在练习页时教练不做后台分析，Stockfish 留给判题。 */
+    fun setPracticeActive(active: Boolean) {
+        _practiceActive.value = active
+    }
+
     init {
         val pm = appContext.getSystemService(PowerManager::class.java)
         _thermalStatus.value = pm.currentThermalStatus

@@ -85,7 +85,7 @@ class SfPuzzleJudger(
     }
 
     private suspend fun analyzeOnce(fen: String, nodes: Long): SfResult? {
-        repeat(2) { attempt ->
+        repeat(4) { attempt ->
             try {
                 // 防抢占：engine.analyze 挤掉的是"调用方 Job"。给它一个一次性子协程，
                 // 被挤时死的只是这个 async（await 抛 CancellationException 重试），
@@ -93,7 +93,7 @@ class SfPuzzleJudger(
                 return coroutineScope { async { engine.analyze(fen, nodes, 1) }.await() }
             } catch (e: CancellationException) {
                 // 被新的 analyze（教练等）挤掉：重试一次；自己的协程也被取消了就直接放弃
-                if (attempt == 1 || !coroutineContext.isActive) return null
+                if (attempt == 3 || !coroutineContext.isActive) return null
             } catch (e: Exception) {
                 // 引擎重启、进程没了等偶发失败：不重试
                 return null

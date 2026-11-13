@@ -25,4 +25,12 @@ interface Analyzer {
 interface CoachEngine : EngineHost, Analyzer {
     val thermalStatus: StateFlow<Int>
     val inForeground: StateFlow<Boolean>
+
+    /**
+     * 练习页在用 Stockfish 判题时为 true：教练暂停后台分析，免得两边互相抢占
+     * （StockfishEngine 新的 analyze 会取消旧的）。默认永远 false。
+     */
+    val coachPaused: StateFlow<Boolean> get() = NEVER_PAUSED
 }
+
+private val NEVER_PAUSED: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)

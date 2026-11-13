@@ -67,6 +67,8 @@ class RealPracticeController(
     private val introMs: Long = 600,
     private val replyMs: Long = 400,
     private val solutionMs: Long = 700,
+    /** 进出做题页时调用（AppGraph 接到 EngineHub.setPracticeActive：在做题时教练暂停后台分析）。 */
+    private val onActive: (Boolean) -> Unit = {},
 ) : PracticeController {
 
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
@@ -118,6 +120,7 @@ class RealPracticeController(
     }
 
     override fun start(mode: PracticeMode) {
+        onActive(true)
         this.mode = mode
         served.clear()
         pending = null
@@ -209,22 +212,16 @@ class RealPracticeController(
         val st = _state.value.status
         if (st != PuzzleStatus.YOUR_TURN && st != PuzzleStatus.WRONG) return
         if (st == PuzzleStatus.WRONG) s.retry()   // 先退回出错前，从正确局面开始放
+        s.solution()   // 记为没做对，局面到解完
         syncBoard()
-        val rest = s.solution()
         _state.value = _state.value.copy(
-            status = PuzzleStatus.SOLUTION, legalMoves = emptyMap(), canHint = false,
-            overlay = BoardOverlay.NONE, bubble = PracticeBubble("看好了", BubbleTone.INFO),
+            status = PuzzleStatus.THINKING, legalMoves = emptyMap(), canHint = false, overlay = BoardOverlay.NONE,
         )
+        // 看答案 = 结算 + 直接打开一步一页的讲解（Jimmy：自己用大按钮一步步翻，不自动连播）
         job = scope.launch {
-            for (uci in rest) {
-                delay(solutionMs)
-                applyMove(uci)
-                val m = Move.parseUci(uci)
-                _state.value = _state.value.copy(
-                    overlay = BoardOverlay(arrows = listOf(BoardArrow(m.from.name, m.to.name, MarkKind.HINT)))
-                )
-            }
             finish()
+            val p = puzzle ?: return@launch
+            runCatching { answerWalk(p, s.solver) }.getOrNull()?.let { _state.value = _state.value.copy(walk = it) }
         }
     }
 
@@ -234,38 +231,52 @@ class RealPracticeController(
         job = scope.launch { loadNext() }
     }
 
+    /**
+     * 答案讲解：一步一页，每页一句大白话（"后 d5→f7，吃兵，将杀"），最后一页点出主题。
+     * 直接用题目自带的答案，不跑引擎（Jimmy 2026-11-13：原来的对局式讲解太啰嗦）。
+     */
     override fun askWhy() {
         val s = session ?: return
+        val p = puzzle ?: return
         if (_state.value.status != PuzzleStatus.FINISHED) return
-        job = scope.launch {
-            val res = withContext(ioDispatcher) { judger.analyze(s.startFen) }
-            val line = res?.lines?.firstOrNull()?.takeIf { it.moves.isNotEmpty() }
-            if (line == null) {
-                _events.tryEmit(PracticeEvent.Error("手机有点烫，先不解这题了"))
-                return@launch
-            }
-            val walk = runCatching {
-                Insights.walkthrough(
-                    s.startFen, line.moves.take(6), WinChance.fromLine(line),
-                    line.mateIn?.takeIf { it > 0 },
-                )
-            }.getOrNull() ?: return@launch
-            _state.value = _state.value.copy(walk = WalkView(walk.steps.map { st ->
-                WalkPage(
-                    title = st.title, text = st.text, fen = st.fen, lastMove = st.lastMove,
-                    overlay = BoardOverlay(
-                        arrows = st.arrows.map { BoardArrow(it.from, it.to, if (it.mine) MarkKind.HINT else MarkKind.THREAT) },
-                        marks = st.marks.map {
-                            SquareMark(it.square, when (it.kind) {
-                                WalkMarkKind.FOCUS -> MarkKind.HINT
-                                WalkMarkKind.GOOD -> MarkKind.CHANCE
-                                WalkMarkKind.BAD -> MarkKind.DANGER
-                            }, pulse = it.kind == WalkMarkKind.FOCUS)
-                        },
-                    ),
-                )
-            }))
+        val walk = runCatching { answerWalk(p, s.solver) }.getOrNull() ?: return
+        _state.value = _state.value.copy(walk = walk)
+    }
+
+    private fun answerWalk(p: Puzzle, solver: Color): WalkView {
+        val pages = ArrayList<WalkPage>()
+        var pos = Position.fromFen(p.fen)
+        val intro = Insights.moveWords(pos.fen(), p.moves[0]).trimEnd('。')
+        pos = pos.play(Move.parseUci(p.moves[0]))
+        pages += WalkPage(
+            title = "题目",
+            text = "对方刚走：$intro。轮到你。",
+            fen = pos.fen(),
+            lastMove = p.moves[0],
+            overlay = arrowOverlay(p.moves[0], MarkKind.NEUTRAL),
+        )
+        var mine = 0
+        for (i in 1 until p.moves.size) {
+            val uci = p.moves[i]
+            val byMe = pos.sideToMove == solver
+            val words = Insights.moveWords(pos.fen(), uci).trimEnd('。')
+            pos = pos.play(Move.parseUci(uci))
+            if (byMe) mine++
+            pages += WalkPage(
+                title = if (byMe) "第 $mine 步 · 你" else "对方的最好应着",
+                text = "$words。",
+                fen = pos.fen(),
+                lastMove = uci,
+                overlay = arrowOverlay(uci, if (byMe) MarkKind.HINT else MarkKind.THREAT),
+            )
         }
+        val theme = Themes.shown(p).firstOrNull { !it.key.startsWith("mate") }
+            ?: Themes.shown(p).firstOrNull()
+        if (theme != null) {
+            val last = pages.last()
+            pages[pages.lastIndex] = last.copy(text = last.text + "这就是「${theme.zh}」。")
+        }
+        return WalkView(pages)
     }
 
     override fun dismissWhy() {
@@ -273,6 +284,7 @@ class RealPracticeController(
     }
 
     override fun leave() {
+        onActive(false)
         job?.cancel()
         job = null
         pending = null
@@ -367,14 +379,13 @@ class RealPracticeController(
         if (pending !== req) return   // 过期结果（leave 后、或换了题）
         pending = null
         val s = session ?: return
-        // 引擎没算（温控 SEVERE / 失败）：按走错处理、不画惩罚箭头
-        val judged = runCatching {
-            if (pair == null) {
-                s.resolve(req, MoveJudgement(1.0, null), MoveJudgement(0.0, null))
-            } else {
-                s.resolve(req, pair.first, pair.second)
-            }
-        }.getOrNull() ?: return
+        // 引擎没算出来（温控 SEVERE / 被抢占 / 失败）：不能冤枉人——不算错，退回去让他再找
+        if (pair == null) {
+            syncBoard()
+            publishTurn(PracticeBubble("这步不是答案，再想想", BubbleTone.INFO))
+            return
+        }
+        val judged = runCatching { s.resolve(req, pair.first, pair.second) }.getOrNull() ?: return
         when (judged) {
             is Judged.AlternativeSolved -> {
                 val san = sanOf(req.fen, judged.answer) ?: judged.answer

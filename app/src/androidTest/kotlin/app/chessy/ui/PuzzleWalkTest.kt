@@ -67,11 +67,11 @@ class PuzzleWalkTest {
         compose.onNodeWithText("1/3").assertIsDisplayed()
         compose.onNodeWithText("守住底线", substring = true).assertIsDisplayed()
 
-        compose.onNodeWithTag("walk_next").performClick()
+        compose.onNodeWithTag("btn_walk_next").performClick()
         compose.onNodeWithText("2/3").assertIsDisplayed()
         compose.onNodeWithText("车已经杀进去了", substring = true).assertIsDisplayed()
 
-        compose.onNodeWithTag("walk_prev").performClick()
+        compose.onNodeWithTag("btn_walk_prev").performClick()
         compose.onNodeWithText("1/3").assertIsDisplayed()
 
         compose.onNodeWithTag("walk_close").performClick()

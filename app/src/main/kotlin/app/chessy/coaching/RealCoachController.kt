@@ -118,6 +118,8 @@ class RealCoachController(
 
     private var thermal = PowerManager.THERMAL_STATUS_NONE
     private var foreground = true
+    /** 练习页在判题：暂停后台分析（见 CoachEngine.coachPaused）。 */
+    private var paused = false
 
     // ---- 界面状态（非来自 game.state 的部分）----
     private var hintOn = false
@@ -156,6 +158,13 @@ class RealCoachController(
     init {
         scope.launch { game.state.collect { onGame(it) } }
         scope.launch { engine.thermalStatus.collect { t -> thermal = t; onGame(game.state.value) } }
+        scope.launch {
+            engine.coachPaused.collect { pz ->
+                if (paused == pz) return@collect
+                paused = pz
+                onGame(game.state.value)
+            }
+        }
         scope.launch {
             engine.inForeground.collect { f ->
                 if (foreground == f) return@collect
@@ -392,7 +401,7 @@ class RealCoachController(
     private fun wantedAnalyses(g: GameUiState): Map<String, SfTask> {
         val out = LinkedHashMap<String, SfTask>()
         if (g.config.assist == AssistLevel.OFF) return out
-        if (!foreground || thermal >= PowerManager.THERMAL_STATUS_SEVERE) return out
+        if (!foreground || paused || thermal >= PowerManager.THERMAL_STATUS_SEVERE) return out
         if (g.phase == Phase.GAME_OVER) return out
         val hot = thermal >= PowerManager.THERMAL_STATUS_MODERATE
         val nodes = if (hot) nodesPerPosition / 2 else nodesPerPosition
