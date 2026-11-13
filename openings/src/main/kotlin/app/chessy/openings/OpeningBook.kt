@@ -149,4 +149,22 @@ object OpeningBook {
 
     private const val OPENINGS_RESOURCE = "/openings/openings.json"
     private const val IDEAS_RESOURCE = "/openings/ideas.json"
+
+    /**
+     * 按开局大类的英文名（如 "Italian Game"）查中文名；查不到返回 null。
+     * 局面表里大多数大类有"大类本身"的条目可直接命中；没有的（如某些拒绝弃兵的应着）
+     * 回到 openings.json 的 families 表再查一次。
+     */
+    fun familyZh(enName: String): String? {
+        load()
+        for (info in state.get()!!.entries.values) {
+            if (info.variationZh == null && info.nameEn == enName) return info.familyZh
+        }
+        val openings = Json.parse(readResource(OPENINGS_RESOURCE)) as Map<*, *>
+        for (raw in openings["families"] as List<*>) {
+            val family = raw as Map<*, *>
+            if (family["en"] as String == enName) return family["zh"] as String
+        }
+        return null
+    }
 }

@@ -92,45 +92,46 @@ enum class SessionStatus {
  */
 class PuzzleSession(val puzzle: Puzzle) {
     /** 解题方（moves[0] 之后轮到走的一方）。 */
-    val solver: Color get() = TODO("T-16")
+    val solver: Color get() = core().solver
 
     /** 出题局面（走完 moves[0]）。 */
-    val startFen: String get() = TODO("T-16")
+    val startFen: String get() = core().startFen
 
     /** 当前局面。 */
-    val fen: String get() = TODO("T-16")
+    val fen: String get() = core().fen
 
     /** 当前局面的上一步（UCI），用于高亮；出题局面时是 moves[0]。 */
-    val lastMove: String? get() = TODO("T-16")
+    val lastMove: String? get() = core().lastMove
 
-    val status: SessionStatus get() = TODO("T-16")
+    val status: SessionStatus get() = core().status
 
     /** 是否已记为没做对：走错过、用过提示或看过答案（任一次即为 true，retry 不清除）。 */
-    val failed: Boolean get() = TODO("T-16")
+    val failed: Boolean get() = core().failed
 
     /** 是否一次做对（FINISHED 且 !failed）。 */
-    val solvedClean: Boolean get() = TODO("T-16")
+    val solvedClean: Boolean get() = core().solvedClean
 
     /** 人方走一步。只在 YOUR_TURN 时有效，否则返回 Illegal。 */
-    fun submit(uci: String): Submit = TODO("T-16")
+    fun submit(uci: String): Submit = core().submit(uci)
 
     /**
      * 引擎判断后的结论。[answer] = 答案那步的判断，[played] = 人方这步的判断（同一局面）。
      * 规则见 [Judging.alternativeOk]；最后一步同样好 → AlternativeSolved（FINISHED）；中间步同样好 → AlsoGoodTryAgain；否则 Wrong。
      */
-    fun resolve(pending: Submit.NeedsJudge, answer: MoveJudgement, played: MoveJudgement): Judged = TODO("T-16")
+    fun resolve(pending: Submit.NeedsJudge, answer: MoveJudgement, played: MoveJudgement): Judged =
+        core().resolve(pending, answer, played)
 
     /** 走错后退回出错前的局面（YOUR_TURN）。其他状态无效果。 */
-    fun retry(): Unit = TODO("T-16")
+    fun retry(): Unit = core().retry()
 
     /** 提示：第一次 Piece，之后都是 Arrow。会把 [failed] 置为 true。非 YOUR_TURN 返回 null。 */
-    fun hint(): PuzzleHint? = TODO("T-16")
+    fun hint(): PuzzleHint? = core().hint()
 
     /**
      * 看答案：从当前局面（WRONG 时先退回出错前）到解完的剩余着法（人方、对方交替，UCI）。
      * 调用后 status = FINISHED、failed = true、[fen] 是解完后的局面。
      */
-    fun solution(): List<String> = TODO("T-16")
+    fun solution(): List<String> = core().solution()
 }
 
 /** "走了别的但同样好"的判定（PLAN ⑧）。 */
@@ -145,7 +146,13 @@ object Judging {
      * - 答案有杀（mateIn != null）：你这步也要有杀，且不慢于答案。
      * - 否则：played.win ≥ answer.win − [WIN_TOLERANCE]，或两者都 ≥ [DECISIVE]。
      */
-    fun alternativeOk(answer: MoveJudgement, played: MoveJudgement): Boolean = TODO("T-16")
+    fun alternativeOk(answer: MoveJudgement, played: MoveJudgement): Boolean {
+        if (answer.mateIn != null) {
+            return played.mateIn != null && played.mateIn <= answer.mateIn
+        }
+        return played.win >= answer.win - WIN_TOLERANCE ||
+                (answer.win >= DECISIVE && played.win >= DECISIVE)
+    }
 }
 
 /** 题目分（和对局分分开，PLAN ⑧）。只有一道题第一次做时计分；错题本复习、重做不计分。 */
@@ -157,12 +164,18 @@ object PuzzleRating {
     /** 选题范围：你的分数 ± 这个值。 */
     const val WINDOW = 150
 
-    fun expectedScore(player: Int, puzzle: Int): Double = TODO("T-16")
+    fun expectedScore(player: Int, puzzle: Int): Double =
+        1.0 / (1.0 + Math.pow(10.0, (puzzle - player) / 400.0))
 
     /** 一道计分题之后的新分数。[ratedCount] = 这之前已计分的题数（决定 K）。不低于 [FLOOR]。 */
-    fun apply(player: Int, puzzle: Int, solved: Boolean, ratedCount: Int): Int = TODO("T-16")
+    fun apply(player: Int, puzzle: Int, solved: Boolean, ratedCount: Int): Int {
+        val k = if (ratedCount < EARLY_COUNT) K_EARLY else K_REGULAR
+        val score = if (solved) 1.0 else 0.0
+        val next = Math.round(player + k * (score - expectedScore(player, puzzle))).toInt()
+        return if (next < FLOOR) FLOOR else next
+    }
 
-    fun window(player: Int): IntRange = TODO("T-16")
+    fun window(player: Int): IntRange = (player - WINDOW)..(player + WINDOW)
 }
 
 /** 错题本一项的复习进度。 */
@@ -178,13 +191,19 @@ object ReviewSchedule {
     val INTERVAL_DAYS: List<Int> = listOf(1, 3, 7, 21)
 
     /** 第一次做错（或复盘题第一次进错题本）：第 0 档，1 天后到期。 */
-    fun firstFail(nowMs: Long): ReviewStep = TODO("T-16")
+    fun firstFail(nowMs: Long): ReviewStep =
+        ReviewStep(0, nowMs + INTERVAL_DAYS[0] * 86_400_000L)
 
     /**
      * 到期复习之后：做对 → 下一档（第 3 档做对 = 毕业，返回 null）；做错 → 回到第 0 档。
      * 到期时间都从 [nowMs] 起算。
      */
-    fun afterReview(current: ReviewStep, solved: Boolean, nowMs: Long): ReviewStep? = TODO("T-16")
+    fun afterReview(current: ReviewStep, solved: Boolean, nowMs: Long): ReviewStep? {
+        if (!solved) return ReviewStep(0, nowMs + INTERVAL_DAYS[0] * 86_400_000L)
+        val next = current.stage + 1
+        if (next >= INTERVAL_DAYS.size) return null
+        return ReviewStep(next, nowMs + INTERVAL_DAYS[next] * 86_400_000L)
+    }
 }
 
 data class ThemeInfo(
@@ -208,25 +227,25 @@ data class PuzzleCategory(
 
 object Themes {
     /** 主题键 → 中文名；资源 puzzles/themes.tsv。未知键返回 null。 */
-    fun info(key: String): ThemeInfo? = TODO("T-16")
+    fun info(key: String): ThemeInfo? = ThemeData.info(key)
 
     /**
      * 解完以后显示的主题（去掉 short/long/veryLong/oneMove/master/masterVsMaster/superGM/
      * crushing/advantage/equality/opening/middlegame/endgame 这类元标签），按题库顺序。
      */
-    fun shown(puzzle: Puzzle): List<ThemeInfo> = TODO("T-16")
+    fun shown(puzzle: Puzzle): List<ThemeInfo> = ThemeData.shown(puzzle)
 
     /**
      * 顶部任务文字，例如 "黑先 · 找出将杀"（PLAN ⑧）：mate/mateInN → 找出将杀（mateIn2 起写"两步杀"这类）；
      * crushing/advantage → 找出赢的走法；equality → 找出保住局面的走法；其他 → 找出最好的一步。
      */
-    fun goal(puzzle: Puzzle): String = TODO("T-16")
+    fun goal(puzzle: Puzzle): String = ThemeData.goal(puzzle)
 
     /** 某阶段的分类，第一项是"混合"。开局阶段只有"混合"，按开局大类分的入口由 :app 从题库查。 */
-    fun categories(phase: PuzzlePhase): List<PuzzleCategory> = TODO("T-16")
+    fun categories(phase: PuzzlePhase): List<PuzzleCategory> = ThemeData.categories(phase)
 
-    fun category(key: String): PuzzleCategory? = TODO("T-16")
+    fun category(key: String): PuzzleCategory? = ThemeData.category(key)
 
     /** OpeningTags 大类（"Italian_Game"）的中文名，查 :openings；查不到时把下划线换成空格返回英文。 */
-    fun openingFamilyZh(tag: String): String = TODO("T-16")
+    fun openingFamilyZh(tag: String): String = ThemeData.openingFamilyZh(tag)
 }
