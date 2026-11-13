@@ -14,6 +14,9 @@ internal object ThemeData {
     /** openingFamilyZh 的结果缓存；OpeningBook.familyZh 查不到时缓存回退的英文名。 */
     private val familyZhCache = Collections.synchronizedMap(mutableMapOf<String, String>())
 
+    /** Lichess 大类名和开局库对不上的（开局库里叫 Petrov's Defense）。 */
+    private val FAMILY_ALIASES = mapOf("Russian_Game" to "俄罗斯防御（彼得罗夫防御）")
+
     /** 解完后不显示的元标签（长度、来源、胜负结果、阶段）。 */
     private val META = setOf(
         "short", "long", "veryLong", "oneMove", "master", "masterVsMaster", "superGM",
@@ -114,6 +117,6 @@ internal object ThemeData {
     /** tag 形如 "Italian_Game"；查不到时返回下划线换成空格的英文。 */
     fun openingFamilyZh(tag: String): String {
         val en = tag.replace('_', ' ')
-        return familyZhCache.getOrPut(en) { OpeningBook.familyZh(en) ?: en }
+        return familyZhCache.getOrPut(en) { OpeningBook.familyZh(en) ?: FAMILY_ALIASES[tag] ?: en }
     }
 }

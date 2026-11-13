@@ -541,6 +541,64 @@ class ScreenshotHarness {
 
     // ---------- 渲染 + 截图 ----------
 
+    /**
+     * 真实练习控制器（真题库 + 真 Stockfish）走一遍今天的每日 10 题第一题：
+     * 轮到你 → 走一步不是答案的棋（判错，红箭头）→ 再试一次 → 走答案 → 结果卡。每一步截一张。
+     */
+    @Test(timeout = 300_000)
+    fun realPuzzleFlow() {
+        var practice: PracticeController? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            practice = app.chessy.AppGraph.practiceController(context)
+        }
+        val p = practice!!
+        fun shot(name: String) {
+            compose.waitForIdle()
+            Thread.sleep(500)
+            compose.waitForIdle()
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(context.filesDir, "${name}_$suffix.png")
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            println("SHOT ${file.absolutePath} ${p.state.value.status} ${p.state.value.bubble?.text}")
+        }
+        fun onMain(block: () -> Unit) = compose.runOnUiThread(block)
+        capture(
+            "real_puzzle_start", PracticeRoutes.puzzle(PracticeMode.Daily), practice = p,
+            actions = { rule -> rule.waitUntil(30_000) { p.state.value.status == PuzzleStatus.YOUR_TURN } },
+        ) { repo ->
+            repo.applyTheme(SkinMode.WOOD)
+            ScriptedController()
+        }
+        val id = p.state.value.puzzleId!!
+        val dir = File(context.filesDir, "puzzles")
+        val dbFile = dir.listFiles()!!.first { it.name.endsWith(".db") }
+        val moves = android.database.sqlite.SQLiteDatabase.openDatabase(dbFile.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT moves FROM puzzles WHERE id = ?", arrayOf(id)).use { c -> c.moveToFirst(); c.getString(0) }
+        }.split(" ")
+        val answer = moves[1]
+        val pos = Position.fromFen(p.state.value.fen)
+        val wrong = pos.legalMoves().map { it.uci() }.first { it != answer && !pos.play(Move.parseUci(it)).isCheckmate() }
+        println("REAL puzzle=$id answer=$answer wrong=$wrong")
+        onMain { p.play(wrong) }
+        compose.waitUntil(60_000) { p.state.value.status == PuzzleStatus.WRONG }
+        shot("real_puzzle_wrong")
+        onMain { p.retry() }
+        compose.waitUntil(10_000) { p.state.value.status == PuzzleStatus.YOUR_TURN }
+        onMain { p.hint() }
+        shot("real_puzzle_hint")
+        onMain { p.play(answer) }
+        compose.waitUntil(60_000) { p.state.value.status == PuzzleStatus.FINISHED || p.state.value.status == PuzzleStatus.YOUR_TURN }
+        while (p.state.value.status == PuzzleStatus.YOUR_TURN || p.state.value.status == PuzzleStatus.THINKING) {
+            // 多步题：后面的答案用看答案走完
+            onMain { p.showSolution() }
+            compose.waitUntil(60_000) { p.state.value.status == PuzzleStatus.FINISHED }
+        }
+        shot("real_puzzle_finished")
+        onMain { p.askWhy() }
+        compose.waitUntil(60_000) { p.state.value.walk != null }
+        shot("real_puzzle_why")
+    }
+
     private fun capture(
         name: String,
         route: String = Routes.HOME,

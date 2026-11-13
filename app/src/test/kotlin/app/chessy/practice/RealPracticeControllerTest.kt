@@ -196,6 +196,7 @@ class RealPracticeControllerTest {
         assertEquals(1, judger.calls)
         assertTrue(st.overlay.arrows.any { it.kind == MarkKind.THREAT }, "要画惩罚箭头")
         assertTrue(st.bubble!!.text.startsWith("不对"))
+        assertTrue("对方会：" in st.bubble!!.text, st.bubble!!.text)
 
         c.retry()
         assertEquals(PuzzleStatus.YOUR_TURN, c.state.value.status)
@@ -263,7 +264,7 @@ class RealPracticeControllerTest {
         val st = c.state.value
         assertEquals(PuzzleStatus.WRONG, st.status)
         assertTrue(st.overlay.arrows.isEmpty(), "温控不算时不画惩罚箭头")
-        assertEquals("不对。", st.bubble!!.text)
+        assertEquals("不对，这里一步就能将杀。", st.bubble!!.text)
     }
 
     @Test

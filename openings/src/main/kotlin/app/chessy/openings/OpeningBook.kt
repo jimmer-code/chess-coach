@@ -157,14 +157,18 @@ object OpeningBook {
      */
     fun familyZh(enName: String): String? {
         load()
+        // Lichess 的 OpeningTags 去掉了撇号等符号（"Queens Pawn Game"），只比字母和数字。
+        val want = normName(enName)
         for (info in state.get()!!.entries.values) {
-            if (info.variationZh == null && info.nameEn == enName) return info.familyZh
+            if (info.variationZh == null && normName(info.nameEn) == want) return info.familyZh
         }
         val openings = Json.parse(readResource(OPENINGS_RESOURCE)) as Map<*, *>
         for (raw in openings["families"] as List<*>) {
             val family = raw as Map<*, *>
-            if (family["en"] as String == enName) return family["zh"] as String
+            if (normName(family["en"] as String) == want) return family["zh"] as String
         }
         return null
     }
+
+    private fun normName(s: String): String = s.filter { it.isLetterOrDigit() }.lowercase()
 }

@@ -389,18 +389,27 @@ class RealPracticeController(
                 _state.value = _state.value.copy(
                     status = PuzzleStatus.WRONG,
                     overlay = arrowOverlay(judged.refutation, MarkKind.THREAT),
-                    bubble = PracticeBubble(wrongText(s.fen, judged.refutation, s.solver), BubbleTone.WARN),
+                    bubble = PracticeBubble(wrongText(s.fen, judged.refutation, s.puzzle.themes), BubbleTone.WARN),
                 )
             }
         }
     }
 
-    /** "不对。" + Explain 第一句；拿不到时用 SAN 兜底；惩罚着法也没有时就一句"不对。"。 */
-    private fun wrongText(wrongFen: String, refutation: String?, solver: Color): String {
-        refutation ?: return "不对。"
-        runCatching { Explain.opponentMove(wrongFen, refutation, solver).firstOrNull() }.getOrNull()
-            ?.let { return "不对。$it" }
-        return sanOf(wrongFen, refutation)?.let { "不对，对方可以走 $it" } ?: "不对。"
+    /**
+     * 走错后的一句话：杀题先说"这里有杀"，再用大白话说对方怎么惩罚（"对方会：马 e7→d5，吃后。"）。
+     * 不用 Explain.opponentMove：它讲的是对方这步之后的新威胁，不是这步本身吃了什么。
+     */
+    private fun wrongText(wrongFen: String, refutation: String?, themes: Set<String>): String {
+        val head = when {
+            "mateIn1" in themes -> "不对，这里一步就能将杀。"
+            themes.any { it == "mate" || it.startsWith("mateIn") } -> "不对，这里有杀棋。"
+            else -> "不对。"
+        }
+        refutation ?: return head
+        val words = runCatching { Insights.moveWords(wrongFen, refutation) }.getOrNull()?.trimEnd('。')
+            ?: sanOf(wrongFen, refutation)
+            ?: return head
+        return "${head}对方会：$words。"
     }
 
     private fun arrowOverlay(uci: String?, kind: MarkKind): BoardOverlay {

@@ -217,7 +217,8 @@ private fun CompactPuzzle(
     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("puzzle_screen")) {
         PuzzleHeader(state, onBack)
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 2.dp)) {
-            PuzzleBoard(state, page, Modifier.fillMaxSize(), onMove, onLift)
+            // 贴顶放：下面的结果卡出现、消失时棋盘不上下跳。
+            PuzzleBoard(state, page, Modifier.fillMaxSize(), onMove, onLift, verticalBias = 0f)
         }
         Spacer(Modifier.height(4.dp))
         if (walk != null) {
@@ -408,6 +409,7 @@ private fun PuzzleBoard(
     modifier: Modifier,
     onMove: (String) -> Unit,
     onLift: () -> Unit,
+    verticalBias: Float = 1f,
 ) {
     val p = chessyPalette()
     if (state.status == PuzzleStatus.LOADING) {
@@ -423,6 +425,7 @@ private fun PuzzleBoard(
     ChessBoard(
         fen = page?.fen ?: state.fen,
         modifier = modifier.testTag("board"),
+        verticalBias = verticalBias,
         skin = LocalBoardSkin.current,
         flipped = state.flipped,
         lastMove = if (page != null) page.lastMove else state.lastMove,

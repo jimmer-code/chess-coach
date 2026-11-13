@@ -98,4 +98,11 @@ class ThemesTest {
         // 查不到的把下划线换成空格返回英文
         assertEquals("No Such", Themes.openingFamilyZh("No_Such"))
     }
+
+    @Test
+    fun openingFamilyZh_lichessTagsWithoutApostrophes() {
+        assertEquals("后兵开局", Themes.openingFamilyZh("Queens_Pawn_Game"))
+        assertEquals("王翼弃兵接受", Themes.openingFamilyZh("Kings_Gambit_Accepted"))
+        assertEquals("俄罗斯防御（彼得罗夫防御）", Themes.openingFamilyZh("Russian_Game"))
+    }
 }
