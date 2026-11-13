@@ -21,13 +21,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.chessy.AppGraph
 import app.chessy.game.CoachController
 import app.chessy.game.CoachPrefs
 import app.chessy.game.GameController
+import app.chessy.practice.PracticeController
 import app.chessy.ui.board.BoardSkin
 import app.chessy.ui.game.GameScreen
 import app.chessy.ui.game.GameViewModel
@@ -35,6 +38,9 @@ import app.chessy.ui.home.HomeScreen
 import app.chessy.ui.home.HomeViewModel
 import app.chessy.ui.newgame.NewGameScreen
 import app.chessy.ui.newgame.NewGameViewModel
+import app.chessy.ui.practice.PracticeRoutes
+import app.chessy.ui.practice.PracticeScreen
+import app.chessy.ui.practice.PuzzleScreen
 import app.chessy.ui.settings.AppSettings
 import app.chessy.ui.settings.BoardStyle
 import app.chessy.ui.settings.SettingsRepository
@@ -64,6 +70,8 @@ fun ChessyUi(
     startRoute: String = Routes.HOME,
     /** 教练控制器；为 null 时走 AppGraph.coachController(context)（真实 App）。测试和截图可以传自己的。 */
     coach: CoachController? = null,
+    /** 练习控制器；为 null 时走 AppGraph.practiceController(context)。测试和截图可以传自己的。 */
+    practice: PracticeController? = null,
 ) {
     val systemDark = isSystemInDarkTheme()
     val appSettings by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -82,6 +90,7 @@ fun ChessyUi(
     val context = LocalContext.current
     val sounds = remember { GameSounds(context.applicationContext) }
     val coachController = remember(coach) { coach ?: AppGraph.coachController(context) }
+    val practiceController = remember(practice) { practice ?: AppGraph.practiceController(context) }
     val coachPrefs = CoachPrefs(
         showNumbers = appSettings.showEvalNumbers,
         allowOnline = appSettings.allowOnlineExplain,
@@ -102,7 +111,13 @@ fun ChessyUi(
         ) {
             SystemBarIcons(dark = dark)
             Box(Modifier.fillMaxSize().background(chessyPalette().background)) {
-                ChessyNavHost(controller = controller, settings = settings, startRoute = startRoute, coach = coachController)
+                ChessyNavHost(
+                    controller = controller,
+                    settings = settings,
+                    startRoute = startRoute,
+                    coach = coachController,
+                    practice = practiceController,
+                )
             }
         }
     }
@@ -127,6 +142,7 @@ private fun ChessyNavHost(
     settings: SettingsRepository,
     startRoute: String,
     coach: CoachController,
+    practice: PracticeController,
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
@@ -137,11 +153,15 @@ private fun ChessyNavHost(
                 viewModelFactory { initializer { HomeViewModel(controller) } }
             }
             val vm: HomeViewModel = viewModel(factory = factory)
+            val practiceHome by practice.home.collectAsStateWithLifecycle()
             HomeScreen(
                 viewModel = vm,
                 onOpenGame = { navController.navigate(Routes.GAME) { launchSingleTop = true } },
                 onNewGame = { navController.navigate(Routes.NEW_GAME) { launchSingleTop = true } },
                 onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                onPractice = { navController.navigate(PracticeRoutes.PRACTICE) { launchSingleTop = true } },
+                dueReviews = practiceHome.dueReviews,
+                onRefreshPractice = { practice.refreshHome() },
             )
         }
 
@@ -187,6 +207,33 @@ private fun ChessyNavHost(
             }
             val vm: SettingsViewModel = viewModel(factory = factory)
             SettingsScreen(viewModel = vm, onBack = { navController.popBackStack() })
+        }
+
+        composable(PracticeRoutes.PRACTICE) {
+            PracticeScreen(
+                controller = practice,
+                onBack = { navController.popBackStack() },
+                onStart = { mode ->
+                    navController.navigate(PracticeRoutes.puzzle(mode)) { launchSingleTop = true }
+                },
+            )
+        }
+
+        composable(
+            route = PracticeRoutes.PUZZLE,
+            arguments = listOf(navArgument(PracticeRoutes.MODE_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            val mode = PracticeRoutes.decode(entry.arguments?.getString(PracticeRoutes.MODE_ARG))
+            if (mode != null) {
+                PuzzleScreen(
+                    controller = practice,
+                    mode = mode,
+                    onBack = { navController.popBackStack() },
+                )
+            } else {
+                // 路由参数坏了就回练习页，不崩。
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
         }
     }
 }

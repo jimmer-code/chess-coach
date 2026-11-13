@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -60,10 +61,18 @@ fun HomeScreen(
     onOpenGame: () -> Unit,
     onNewGame: () -> Unit,
     onSettings: () -> Unit,
+    onPractice: () -> Unit = {},
+    /** 错题本里现在到期的题数；> 0 时练习卡片上写"错题 N 道到期"。 */
+    dueReviews: Int = 0,
+    /** 回到首页时重新统计一次练习数据（分数、到期错题）。 */
+    onRefreshPractice: () -> Unit = {},
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refresh()
+        onRefreshPractice()
+    }
 
     Column(
         Modifier
@@ -104,6 +113,7 @@ fun HomeScreen(
                     fontSize = 15.sp,
                     leadingIcon = Icons.Filled.PlayArrow,
                 )
+                PracticeCard(dueReviews = dueReviews, onClick = onPractice)
             }
         }
         SettingsEntry(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth(), onSettings)
@@ -224,9 +234,56 @@ private fun SideChip(color: Color) {
     }
 }
 
+/** 练习入口：和"继续对局""新对局"同级，放在新对局下面；有到期错题时提示几道。 */
 @Composable
-private fun EmptyCard() {
+private fun PracticeCard(dueReviews: Int, onClick: () -> Unit) {
     val p = chessyPalette()
+    Surface(
+        color = p.raised,
+        shape = RoundedCornerShape(22.dp),
+        shadowElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, p.hairline, RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .testTag("home_practice"),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.MenuBook,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = p.accent,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("练习", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
+                Text("开局 · 中局 · 残局做题", color = p.textSecondary, fontSize = 12.sp)
+            }
+            if (dueReviews > 0) {
+                Surface(color = p.dangerSoft, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        "错题 $dueReviews 道到期",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp).testTag("home_practice_due"),
+                        color = p.danger,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Text("›", color = p.textTertiary, fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun EmptyCard() {    val p = chessyPalette()
     Surface(
         color = p.surface,
         shape = RoundedCornerShape(22.dp),
