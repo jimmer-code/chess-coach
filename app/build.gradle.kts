@@ -21,8 +21,8 @@ android {
         applicationId = "app.chessy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.3"
+        versionCode = 10
+        versionName = "0.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "CMD_GATEWAY_KEY", "\"${lp("cmd.key")}\"")
