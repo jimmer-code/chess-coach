@@ -15,8 +15,9 @@ class OpeningDrillControllerTest {
     @Test
     fun completesRouteAndPersistsFirstReview() = runTest {
         val store = TestOpeningStore()
+        val tree = OpeningTree.load()
         val controller = RealOpeningDrillController(
-            tree = OpeningTree.load(), store = store,
+            tree = tree, store = store,
             maia = AverageOpeningDrillMaia(), judger = NoopOpeningDrillJudger(),
             mainDispatcher = Dispatchers.Unconfined, ioDispatcher = Dispatchers.Unconfined, replyMs = 0,
         )
@@ -29,7 +30,9 @@ class OpeningDrillControllerTest {
         // 延伸阶段走一条库内着法直到控制器自然结束或再走一手
         repeat(4) {
             if (controller.state.value.status != OpeningDrillStatus.YOUR_TURN) return@repeat
-            controller.showCommonMove()
+            val key = controller.state.value.fen.split(' ').take(4).joinToString(" ")
+            val move = tree.subtree(routeId).children[key]?.keys?.firstOrNull() ?: return@repeat
+            controller.play(move)
         }
         assertTrue(store.values.isNotEmpty())
         assertEquals(1, store.values.values.single().stage)
