@@ -192,7 +192,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachFocusHint_dark() = capture(
         "coach_focus_hint_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
+        coach = coachSampleGame(italianGame(), hint = HintView("后 d1→e2", pending = false, why = "后 d1→e2。挡住将军。")),
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         runBlocking { repo.setBoardFocus(true) }
@@ -202,7 +202,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachFlat_light() = capture(
         "coach_flat_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后。")),
+        coach = coachSampleGame(italianGame(), hint = HintView("后 d1→e2", pending = false, why = "后 d1→e2。挡住将军。")),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         runBlocking { repo.setBoardStyle(app.chessy.ui.settings.BoardStyle.FLAT) }
@@ -267,7 +267,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachHint_light() = capture(
         "coach_hint_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
+        coach = coachSampleGame(italianGame(), hint = HintView("后 d1→e2", pending = false, why = "后 d1→e2。挡住将军。")),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
@@ -276,7 +276,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachHintWhy_light() = capture(
         "coach_hint_why_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
+        coach = coachSampleGame(italianGame(), hint = HintView("后 d1→e2", pending = false, why = "后 d1→e2。挡住将军。")),
         actions = { it.onNodeWithTag("hint_why").performClick() },
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
@@ -284,18 +284,29 @@ class ScreenshotHarness {
     }
 
     @Test(timeout = 120_000)
-    fun coachHintWhySheet_light() = capture(
-        "coach_hint_why_sheet_light", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军。"), why = HINT_WHY_SAMPLE),
+    fun coachWalk_light() = capture(
+        "coach_walk_light", Routes.GAME,
+        coach = coachSampleGame(italianGame()).copy(walk = philidorWalk()),
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
     }
 
     @Test(timeout = 120_000)
-    fun coachHintWhySheet_dark() = capture(
-        "coach_hint_why_sheet_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军。"), why = HINT_WHY_SAMPLE),
+    fun coachWalkGoal_light() = capture(
+        "coach_walk_goal_light", Routes.GAME,
+        coach = coachSampleGame(italianGame()).copy(walk = philidorWalk()),
+        actions = { it.onNodeWithTag("walk_next").performClick() },
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun coachWalkNext_dark() = capture(
+        "coach_walk_next_dark", Routes.GAME,
+        coach = coachSampleGame(italianGame()).copy(walk = philidorWalk()),
+        actions = { c -> repeat(5) { c.onNodeWithTag("walk_next").performClick(); c.waitForIdle() } },
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         ScriptedController(initialState = italianGame())
@@ -304,7 +315,7 @@ class ScreenshotHarness {
     @Test(timeout = 120_000)
     fun coachHint_dark() = capture(
         "coach_hint_dark", Routes.GAME,
-        coach = coachSampleGame(italianGame(), hint = HintView("走 Qe2", pending = false, why = "Qe2：用后挡住将军，顺便和它换后；这样它的象就没法再从 b4 打进来，你的王也安全了。")),
+        coach = coachSampleGame(italianGame(), hint = HintView("后 d1→e2", pending = false, why = "后 d1→e2。挡住将军。")),
     ) { repo ->
         repo.applyTheme(SkinMode.DARK)
         ScriptedController(initialState = italianGame())
@@ -554,16 +565,27 @@ class ScreenshotHarness {
     }
 }
 
-private val HINT_WHY_SAMPLE = app.chessy.game.WhyView(
-    ply = 11, question = "为什么走 Qe2？", loading = false, text = null, source = app.chessy.game.WhySource.OFFLINE,
-    sections = listOf(
-        app.chessy.game.WhyPart("这一步", "Qe2：用后挡住将军，顺便逼它换后；不换的话它的后就得退回去。"),
-        app.chessy.game.WhyPart(
-            "开局 · 意大利开局：你的目标",
-            "· 你丢了两个兵，王还被将军：先把王护住，别再丢子。\n" +
-                "· 开局三件事还差：把 b1 的马、c1 的象出动，王车易位。\n" +
-                "· 换掉后以后局面变简单，你少兵就更难，所以接下来要靠出子快去找机会。",
-        ),
-        app.chessy.game.WhyPart("接下来", "你 Qe2，它多半应 Qxe2+，你再 Kxe2，它多半应 Nxc2，你再 Na3。"),
-    ),
-)
+/** 截图用：用真的讲解生成器，对菲利多尔防御兑换变例（3...exd4 之后）讲 Nxd4。 */
+private fun philidorWalk(): app.chessy.game.WalkView {
+    val fen = "rnbqkbnr/ppp2ppp/3p4/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4"
+    val walk = app.chessy.coach.Insights.walkthrough(
+        fen, listOf("f3d4", "g8f6", "b1c3", "f8e7", "c1f4"), 0.6,
+        openingName = "菲利多尔防御 · 兑换变例",
+        openingIdeas = listOf("2...d6 保护 e5 兵，代价是象的活动被自己的兵挡住"),
+    )
+    return app.chessy.game.WalkView(walk.steps.map { st ->
+        app.chessy.game.WalkPage(
+            st.title, st.text, st.fen, st.lastMove,
+            app.chessy.ui.board.BoardOverlay(
+                arrows = st.arrows.map { app.chessy.ui.board.BoardArrow(it.from, it.to, if (it.mine) app.chessy.ui.board.MarkKind.HINT else app.chessy.ui.board.MarkKind.THREAT) },
+                marks = st.marks.map {
+                    app.chessy.ui.board.SquareMark(it.square, when (it.kind) {
+                        app.chessy.coach.WalkMarkKind.FOCUS -> app.chessy.ui.board.MarkKind.HINT
+                        app.chessy.coach.WalkMarkKind.GOOD -> app.chessy.ui.board.MarkKind.CHANCE
+                        app.chessy.coach.WalkMarkKind.BAD -> app.chessy.ui.board.MarkKind.DANGER
+                    }, pulse = it.kind == app.chessy.coach.WalkMarkKind.FOCUS)
+                },
+            ),
+        )
+    })
+}

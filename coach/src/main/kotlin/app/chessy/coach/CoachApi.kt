@@ -238,24 +238,42 @@ object Explain {
 
 enum class GamePhase { OPENING, MIDDLEGAME, ENDGAME }
 
-data class WhySection(val title: String, val body: String)
+enum class WalkMarkKind { FOCUS, GOOD, BAD }
 
-/** 提示的"为什么"：这一步 / 阶段和目标 / 接下来。 */
-data class HintInsight(val phase: GamePhase, val sections: List<WhySection>)
+data class WalkArrow(val from: String, val to: String, val mine: Boolean)
+
+data class WalkMark(val square: String, val kind: WalkMarkKind)
+
+/** 讲解的一页：棋盘显示 [fen]（[lastMove] 是上一步，UCI），画 [arrows]、点亮 [marks]，下面一两句 [text]（不含着法记号）。 */
+data class WalkStep(
+    val title: String,
+    val text: String,
+    val fen: String,
+    val lastMove: String?,
+    val arrows: List<WalkArrow>,
+    val marks: List<WalkMark>,
+)
+
+/** 提示的"为什么"：这一步 → 这个阶段的目标（每个一页）→ 接下来几步摆在棋盘上。 */
+data class HintWalk(val phase: GamePhase, val steps: List<WalkStep>)
 
 object Insights {
     /**
      * [line] 是引擎主线（UCI，第一步就是提示的那步）；[win] 是走这步后轮走方的胜率（0..1）；
      * [openingName]、[openingIdeas] 来自开局库（还在开局库里时给）。
      */
-    fun hint(
+    fun walkthrough(
         fen: String,
         line: List<String>,
         win: Double,
         mateIn: Int? = null,
         openingName: String? = null,
         openingIdeas: List<String> = emptyList(),
-    ): HintInsight = hintInsight(fen, line, win, mateIn, openingName, openingIdeas)
+    ): HintWalk = hintWalk(fen, line, win, mateIn, openingName, openingIdeas)
+
+    /** 一步棋的大白话（"马 f3→d4，吃兵"），不用着法记号。 */
+    fun moveWords(fen: String, uci: String): String =
+        app.chessy.coach.moveWords(app.chessy.core.Position.fromFen(fen), app.chessy.core.Move.parseUci(uci))
 
     fun phase(fen: String, inBook: Boolean = false): GamePhase = phaseOf(app.chessy.core.Position.fromFen(fen), inBook)
 }

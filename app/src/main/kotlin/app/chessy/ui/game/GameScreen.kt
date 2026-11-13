@@ -217,6 +217,7 @@ fun GameScreen(
                         onHint = onHint,
                         onHintClose = onHintClose,
                         onHintWhy = viewModel::askHintWhy,
+                        onWalkClose = viewModel::dismissWalk,
                         onWhy = onWhy,
                     )
                 } else {
@@ -246,6 +247,7 @@ fun GameScreen(
                         onHint = onHint,
                         onHintClose = onHintClose,
                         onHintWhy = viewModel::askHintWhy,
+                        onWalkClose = viewModel::dismissWalk,
                         onWhy = onWhy,
                     )
                 }
@@ -362,8 +364,13 @@ private fun CompactGame(
     onHintClose: () -> Unit,
     onHintWhy: () -> Unit,
     onWhy: (Int) -> Unit,
+    onWalkClose: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // 提示的"为什么"讲解：翻到第几页；棋盘显示这一页的局面
+    val walk = coach.walk.takeIf { coach.enabled }
+    var walkIndex by remember(walk) { mutableStateOf(0) }
+    val page = walk?.steps?.getOrNull(walkIndex)
 
     // 棋盘模式：收起开局条、局势条和教练气泡，棋盘左右也不留边。
     Column(Modifier.fillMaxSize().padding(horizontal = if (focus) 0.dp else 8.dp)) {
@@ -393,16 +400,16 @@ private fun CompactGame(
         // 45° 棋盘横长：占满宽度，贴着下面的局势条放，上方给后排棋子的头留空。
         Box(Modifier.weight(1f).fillMaxWidth()) {
             ChessBoard(
-                fen = state.fen,
+                fen = page?.fen ?: state.fen,
                 modifier = Modifier.fillMaxSize().testTag("board"),
                 // 棋盘模式下面没有教练区，往中间挪一点，不让上方空一大片。
                 verticalBias = if (focus) 0.7f else 1f,
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
-                lastMove = state.lastMove,
-                checkSquare = state.checkSquare,
-                legalMoves = state.legalMoves,
-                overlay = coach.overlay,
+                lastMove = if (page != null) page.lastMove else state.lastMove,
+                checkSquare = if (page != null) null else state.checkSquare,
+                legalMoves = if (page != null) emptyMap() else state.legalMoves,
+                overlay = page?.overlay ?: coach.overlay,
                 showCoordinates = showCoordinates,
                 onMove = onMove,
                 onIllegalDrop = onIllegal,
@@ -419,6 +426,17 @@ private fun CompactGame(
         }
         MyBar(state, Modifier.height(18.dp).padding(horizontal = if (focus) 8.dp else 0.dp),
             eval = coach.eval.takeIf { coach.enabled && !focus })
+        if (walk != null) {
+            // 讲解时卡片占掉教练区和按钮行（同样的高度），棋盘不跳
+            WalkCard(
+                walk = walk,
+                index = walkIndex,
+                onIndex = { walkIndex = it },
+                onClose = onWalkClose,
+                modifier = Modifier.height(100.dp).padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp),
+            )
+            return@Column
+        }
         // 教练区固定高度：气泡和提示卡切换时棋盘不跳。棋盘模式下只在点了提示时出现。
         Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp, vertical = 2.dp)) {
             val hint = coach.hint
@@ -483,8 +501,13 @@ private fun WideGame(
     onHintClose: () -> Unit,
     onHintWhy: () -> Unit,
     onWhy: (Int) -> Unit,
+    onWalkClose: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // 提示的"为什么"讲解：翻到第几页；棋盘显示这一页的局面
+    val walk = coach.walk.takeIf { coach.enabled }
+    var walkIndex by remember(walk) { mutableStateOf(0) }
+    val page = walk?.steps?.getOrNull(walkIndex)
     val p = chessyPalette()
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -494,15 +517,15 @@ private fun WideGame(
 
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             ChessBoard(
-                fen = state.fen,
+                fen = page?.fen ?: state.fen,
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("board"),
                 verticalBias = 0.5f,
                 skin = skin,
                 flipped = (state.humanColor == ChessColor.BLACK) xor flipped,
-                lastMove = state.lastMove,
-                checkSquare = state.checkSquare,
-                legalMoves = state.legalMoves,
-                overlay = coach.overlay,
+                lastMove = if (page != null) page.lastMove else state.lastMove,
+                checkSquare = if (page != null) null else state.checkSquare,
+                legalMoves = if (page != null) emptyMap() else state.legalMoves,
+                overlay = page?.overlay ?: coach.overlay,
                 showCoordinates = showCoordinates,
                 onMove = onMove,
                 onIllegalDrop = onIllegal,
@@ -545,7 +568,10 @@ private fun WideGame(
                 OpponentBar(state, Modifier.height(42.dp))
                 if (focus) {
                     // 棋盘模式：只在点了提示时显示提示卡，其余空着。
-                    if (coach.enabled && coach.hint != null) {
+                    if (walk != null) {
+                        Spacer(Modifier.height(12.dp))
+                        WalkCard(walk, walkIndex, { walkIndex = it }, onWalkClose, maxLines = 8)
+                    } else if (coach.enabled && coach.hint != null) {
                         Spacer(Modifier.height(12.dp))
                         HintCard(
                             hint = coach.hint,
@@ -595,7 +621,10 @@ private fun WideGame(
                         }
                         Spacer(Modifier.height(8.dp))
                     } else {
-                        if (coach.enabled && coach.hint != null) {
+                        if (walk != null) {
+                            Spacer(Modifier.height(8.dp))
+                            WalkCard(walk, walkIndex, { walkIndex = it }, onWalkClose, maxLines = 8)
+                        } else if (coach.enabled && coach.hint != null) {
                             Spacer(Modifier.height(8.dp))
                             HintCard(
                                 hint = coach.hint,

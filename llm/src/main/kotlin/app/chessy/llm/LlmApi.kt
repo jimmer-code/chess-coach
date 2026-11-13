@@ -34,11 +34,7 @@ data class ExplainRequest(
     val allowedSan: Set<String>,
     /** 人方颜色，"white" / "black"，提示词里用来称呼"你"。 */
     val viewer: String,
-    /** SHORT = 一两句讲解（≤ 200 字）；PLAN = 提示的"为什么"，分"这一步 / 目标 / 接下来"三段（≤ 360 字）。 */
-    val style: ExplainStyle = ExplainStyle.SHORT,
 )
-
-enum class ExplainStyle { SHORT, PLAN }
 
 sealed interface ExplainResult {
     /** [text] 已通过校验；[endpoint] 是实际回答的通道名（缓存命中时为原通道名）。 */
@@ -93,8 +89,6 @@ class UrlConnectionTransport : HttpTransport {
 object Prompts {
     /** 系统提示：面向国际象棋初学者的中文教练；≤ 3 句、≤ 120 个汉字；只能用输入里出现过的着法（原样写 SAN）；不写分数数字；不编造棋子位置。 */
     fun system(): String = PromptText.system()
-
-    fun system(style: ExplainStyle): String = PromptText.system(style)
 
     /** 用户消息：把 [ExplainRequest] 的各项拼成结构化文本。 */
     fun user(request: ExplainRequest): String = PromptText.user(request)

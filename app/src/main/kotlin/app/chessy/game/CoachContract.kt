@@ -29,10 +29,12 @@ interface CoachController {
     fun askWhy(ply: Int)
 
     /**
-     * 提示卡上的"为什么"：讲当前提示的这一步，外加大局观（现在是开局 / 中局 / 残局，你的目标，接下来怎么走）。
-     * 结果写进 state.why（sections 分段）；没有提示时无效果。
+     * 提示卡上的"为什么"：在棋盘上一页一页讲这一步、这个阶段的目标、接下来几步。结果写进 state.walk；没有提示时无效果。
+     * 人方走子、局面变了或 [dismissWalk] 时收起。
      */
     fun askHintWhy() {}
+
+    fun dismissWalk() {}
 
     fun dismissWhy()
 
@@ -68,6 +70,8 @@ data class CoachUiState(
     val hint: HintView? = null,
     /** "为什么？"的讲解；没在看时为 null。 */
     val why: WhyView? = null,
+    /** 提示的"为什么"讲解（非空时棋盘显示讲解里的局面，下面是翻页卡片）。 */
+    val walk: WalkView? = null,
     /** 第一次遇到易位 / 吃过路兵 / 升变时的规则卡（每种一生只弹一次）。 */
     val ruleCard: RuleCard? = null,
     /** Stockfish 正在算（界面可以显示一个很小的进度点，不要显眼）。 */
@@ -131,7 +135,7 @@ data class HintView(
     val text: String,
     /** 还在算，算好后同一个提示会更新成答案。 */
     val pending: Boolean,
-    /** 这一步的一句原因（带这步的 SAN）；非空时提示卡上有"为什么"按钮，点了走 [CoachController.askHintWhy]。 */
+    /** 这一步的一句原因；非空时提示卡上有"为什么"按钮，点了走 [CoachController.askHintWhy]。 */
     val why: String? = null,
 )
 
@@ -146,11 +150,7 @@ data class WhyView(
     val text: String?,
     /** ONLINE = DeepSeek 讲解（已过校验）；OFFLINE = 离线模板（断网、关闭联网或校验不过）。 */
     val source: WhySource,
-    /** 提示的"为什么"分段讲（这一步 / 目标 / 接下来）；非空时界面按段显示，不看 [text]。 */
-    val sections: List<WhyPart> = emptyList(),
 )
-
-data class WhyPart(val title: String, val body: String)
 
 enum class RuleKind { CASTLING, EN_PASSANT, PROMOTION }
 
@@ -158,4 +158,16 @@ data class RuleCard(
     val kind: RuleKind,
     val title: String,
     val body: String,
+)
+
+/** 提示的"为什么"：一页一页在棋盘上讲。 */
+data class WalkView(val steps: List<WalkPage>)
+
+/** 一页：棋盘显示 [fen]，[lastMove]（UCI）高亮，叠加 [overlay]；下面写 [title] 和 [text]。 */
+data class WalkPage(
+    val title: String,
+    val text: String,
+    val fen: String,
+    val lastMove: String?,
+    val overlay: BoardOverlay,
 )

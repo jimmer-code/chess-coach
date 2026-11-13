@@ -24,7 +24,8 @@ import app.chessy.game.PlayerRating
 import app.chessy.game.RuleCard
 import app.chessy.game.SavedGameSummary
 import app.chessy.game.WhySource
-import app.chessy.game.WhyPart
+import app.chessy.game.WalkPage
+import app.chessy.game.WalkView
 import app.chessy.game.WhyView
 import app.chessy.ui.board.BoardArrow
 import app.chessy.ui.board.BoardOverlay
@@ -94,18 +95,11 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
 
     override fun askHintWhy() {
         hintWhyRequests++
-        _state.update {
-            it.copy(
-                why = WhyView(
-                    ply = 0, question = "为什么走 Nf3？", loading = false, text = null, source = WhySource.OFFLINE,
-                    sections = listOf(
-                        WhyPart("这一步", HINT_WHY),
-                        WhyPart("开局：你的目标", "· 开局三件事还差：把 b1 的马、c1 的象出动，王车易位。"),
-                        WhyPart("接下来", "你 Nf3，它多半应 Nc6，你再 Bb5。"),
-                    ),
-                ),
-            )
-        }
+        _state.update { it.copy(walk = sampleWalk(START_FEN)) }
+    }
+
+    override fun dismissWalk() {
+        _state.update { it.copy(walk = null) }
     }
 
     override fun dismissWhy() {
@@ -123,8 +117,8 @@ class TestCoachController(initial: CoachUiState = CoachUiState()) : CoachControl
     }
 
     companion object {
-        const val HINT_TEXT = "走 Nf3"
-        const val HINT_WHY = "Nf3：先把能吃的子吃掉。"
+        const val HINT_TEXT = "马 g1→f3"
+        const val HINT_WHY = "马 g1→f3。先把马出动，盯住中心。"
     }
 }
 
@@ -262,3 +256,26 @@ fun threatOverlay(fen: String, lastMoveUci: String?, human: ChessColor): BoardOv
     }
     return BoardOverlay(arrows = arrows, marks = marks)
 }
+
+private const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+/** 测试和截图用的讲解：三页（这一步 / 目标 / 接下来）。 */
+fun sampleWalk(fen: String, afterFen: String = fen): WalkView = WalkView(
+    listOf(
+        WalkPage(
+            "这一步", TestCoachController.HINT_WHY, fen, null,
+            app.chessy.ui.board.BoardOverlay(arrows = listOf(app.chessy.ui.board.BoardArrow("g1", "f3", app.chessy.ui.board.MarkKind.HINT))),
+        ),
+        WalkPage(
+            "开局目标 1/2", "先出子：b1 的马、c1 的象还没出动（棋盘上亮着的），开局要尽快把马和象调出来。", fen, null,
+            app.chessy.ui.board.BoardOverlay(marks = listOf(
+                app.chessy.ui.board.SquareMark("b1", app.chessy.ui.board.MarkKind.HINT, pulse = true),
+                app.chessy.ui.board.SquareMark("c1", app.chessy.ui.board.MarkKind.HINT, pulse = true),
+            )),
+        ),
+        WalkPage(
+            "接下来 第 1 步", "它多半会：马 b8→c6。", afterFen, "g1f3",
+            app.chessy.ui.board.BoardOverlay(arrows = listOf(app.chessy.ui.board.BoardArrow("b8", "c6", app.chessy.ui.board.MarkKind.THREAT))),
+        ),
+    ),
+)

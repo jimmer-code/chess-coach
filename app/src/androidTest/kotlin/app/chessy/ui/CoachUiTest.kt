@@ -76,12 +76,21 @@ class CoachUiTest {
         compose.onNodeWithTag("hint_more").assertDoesNotExist()
         assertEquals(1, coach.hintRequests, "点一次提示就该给出答案")
 
-        // 原因收在"为什么"按钮后面：点开是分段讲解（这一步 / 目标 / 接下来）
+        // "为什么"：在棋盘上一页一页讲，讲解时按钮行让位给讲解卡
         compose.onNodeWithTag("hint_why").performClick()
         assertEquals(1, coach.hintWhyRequests)
-        compose.onNodeWithTag("why_section_0").assertTextEquals(TestCoachController.HINT_WHY)
-        compose.onNodeWithTag("why_section_2").assertIsDisplayed()
-        compose.onNodeWithTag("why_close").performClick()
+        compose.onNodeWithTag("walk_text").assertTextEquals(TestCoachController.HINT_WHY)
+        compose.onNodeWithTag("walk_count").assertTextEquals("1/3")
+        compose.onNodeWithTag("btn_hint").assertDoesNotExist()
+        compose.onNodeWithTag("walk_next").performClick()
+        compose.onNodeWithTag("walk_title").assertTextEquals("开局目标 1/2")
+        compose.onNodeWithTag("walk_text").performClick()   // 点正文也翻页
+        compose.onNodeWithTag("walk_count").assertTextEquals("3/3")
+        compose.onNodeWithTag("walk_prev").performClick()
+        compose.onNodeWithTag("walk_count").assertTextEquals("2/3")
+        compose.onNodeWithTag("walk_close").performClick()
+        compose.onNodeWithTag("walk_card").assertDoesNotExist()
+        compose.onNodeWithTag("btn_hint").assertIsDisplayed()
 
         compose.onNodeWithTag("hint_close").performClick()
         compose.onNodeWithTag("hint_card").assertDoesNotExist()

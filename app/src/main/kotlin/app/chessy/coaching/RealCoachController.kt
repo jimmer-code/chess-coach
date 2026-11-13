@@ -1,8 +1,9 @@
 package app.chessy.coaching
 
-import app.chessy.llm.ExplainStyle
-import app.chessy.game.WhyPart
+import app.chessy.game.WalkPage
+import app.chessy.game.WalkView
 import app.chessy.coach.Insights
+import app.chessy.coach.WalkMarkKind
 import android.os.PowerManager
 import app.chessy.coach.EvalWords
 import app.chessy.coach.Explain
@@ -132,6 +133,8 @@ class RealCoachController(
     private var hintMaia: MaiaResult? = null
     private var hintMaiaReady = false
     private var hintMaiaJob: Job? = null
+    private var walkView: WalkView? = null
+    private var walkFen: String? = null
     private var whyView: WhyView? = null
     private var whyJob: Job? = null
     private var ruleCardView: RuleCard? = null
@@ -233,83 +236,41 @@ class RealCoachController(
     override fun askHintWhy() {
         val g = game.state.value ?: return
         if (!hintOn || g.phase != Phase.HUMAN_TO_MOVE) return
-        val plan = hintPlan(g) ?: return
+        hintPlan(g) ?: return
         val sf = hintLine ?: return
-        val fen = g.fen
-        val ucis = sf.moves.take(6)
         val opening = runCatching { if (bookLoaded) OpeningBook.identify(keys) else null }.getOrNull()
             ?.takeIf { (_, idx) -> keys.lastIndex - idx <= 2 }
         val openingName = opening?.first?.let { listOfNotNull(it.familyZh, it.variationZh).joinToString(" · ") }
         val ideas = opening?.first?.let { runCatching { OpeningBook.ideaCard(it) }.getOrNull()?.ideas }.orEmpty()
-        val insight = runCatching {
-            Insights.hint(fen, ucis, WinChance.fromLine(sf), sf.mateIn?.takeIf { it > 0 }, openingName, ideas)
+        val walk = runCatching {
+            Insights.walkthrough(g.fen, sf.moves.take(6), WinChance.fromLine(sf), sf.mateIn?.takeIf { it > 0 }, openingName, ideas)
         }.getOrNull() ?: return
-        val parts = insight.sections.map { WhyPart(it.title, it.body) }.toMutableList()
-        // 轮换到备选时，"这一步"用提示卡上的那句（带"几乎只有这步好"之类的前缀）
-        if (plan.reason.isNotBlank() && hintCycle > 0) parts[0] = WhyPart(parts[0].title, plan.reason)
-        val san = hintHead.removePrefix("走 ").substringAfter("：")
-        val question = "为什么走 $san？"
-        val online = prefs.allowOnline
-        whyView = WhyView(
-            ply = g.moves.size, question = question, loading = online, text = null,
-            source = WhySource.OFFLINE, sections = if (online) emptyList() else parts,
-        )
-        publish(g)
-        whyJob?.cancel()
-        if (!online) return
-        val human = g.humanColor
-        whyJob = scope.launch {
-            val res = try {
-                withContext(compute) { llm.explain(hintWhyRequest(fen, ucis, question, parts, human)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ExplainResult.Fallback("offline")
-            }
-            val onlineParts = (res as? ExplainResult.Ok)?.let { parsePlanText(it.text, parts) }
-            whyView = WhyView(
-                ply = g.moves.size, question = question, loading = false, text = null,
-                source = if (onlineParts != null) WhySource.ONLINE else WhySource.OFFLINE,
-                sections = onlineParts ?: parts,
+        walkView = WalkView(walk.steps.map { st ->
+            WalkPage(
+                title = st.title,
+                text = st.text,
+                fen = st.fen,
+                lastMove = st.lastMove,
+                overlay = BoardOverlay(
+                    arrows = st.arrows.map { BoardArrow(it.from, it.to, if (it.mine) MarkKind.HINT else MarkKind.THREAT) },
+                    marks = st.marks.map {
+                        SquareMark(it.square, when (it.kind) {
+                            WalkMarkKind.FOCUS -> MarkKind.HINT
+                            WalkMarkKind.GOOD -> MarkKind.CHANCE
+                            WalkMarkKind.BAD -> MarkKind.DANGER
+                        }, pulse = it.kind == WalkMarkKind.FOCUS)
+                    },
+                ),
             )
-            publish(game.state.value)
-        }
+        })
+        walkFen = g.fen
+        publish(g)
     }
 
-    private fun hintWhyRequest(fen: String, ucis: List<String>, question: String, parts: List<WhyPart>, human: Color): ExplainRequest {
-        val sans = uciToSans(fen, ucis)
-        val facts = runCatching { Facts.of(fen) }.getOrDefault(emptyList())
-        val mf = ucis.firstOrNull()?.let { runCatching { MoveAnalyzer.analyze(fen, it) }.getOrNull() }
-        val reference = parts.joinToString("\n") { "${it.title}：${it.body.replace("\n", " ")}" }
-        return ExplainRequest(
-            fen = fen,
-            question = "$question\n参考讲解：\n$reference",
-            factsJson = Explain.factsJson(fen, facts, mf),
-            engineLines = listOf(sans.joinToString(" ")).filter { it.isNotBlank() },
-            allowedSan = sans.toSet(),
-            viewer = if (human == Color.WHITE) "white" else "black",
-            style = ExplainStyle.PLAN,
-        )
-    }
-
-    /** DeepSeek 按"这一步：/目标：/接下来："三行回答；拆不出至少两段就不用（退回离线）。目标段沿用离线的标题（带阶段）。 */
-    private fun parsePlanText(text: String, offline: List<WhyPart>): List<WhyPart>? {
-        val heads = listOf("这一步", "目标", "接下来")
-        val found = LinkedHashMap<String, String>()
-        for (raw in text.lines()) {
-            val line = raw.trim()
-            val head = heads.firstOrNull { line.startsWith("$it：") || line.startsWith("$it:") } ?: continue
-            found[head] = line.substring(head.length + 1).trim()
-        }
-        if (found.size < 2 || "目标" !in found) return null
-        return heads.mapNotNull { h ->
-            val body = found[h] ?: return@mapNotNull null
-            val title = when (h) {
-                "目标" -> offline.getOrNull(1)?.title ?: "你的目标"
-                else -> h
-            }
-            WhyPart(title, body)
-        }
+    override fun dismissWalk() {
+        walkView = null
+        walkFen = null
+        publish(game.state.value)
     }
 
     override fun dismissWhy() {
@@ -348,6 +309,7 @@ class RealCoachController(
         branchesJob?.cancel(); branchesJob = null
         whyJob?.cancel(); whyJob = null
         hintMaiaJob?.cancel(); hintMaiaJob = null; hintMaiaFen = null; hintMaia = null; hintMaiaReady = false
+        walkView = null; walkFen = null
         gameId = -1L
         fens.clear(); keys.clear(); moveFacts.clear(); verdicts.clear()
         hintOn = false; hintCycle = 0; hintPlanFor = null; hintPlan = null
@@ -636,8 +598,8 @@ class RealCoachController(
             if (mate != null) append(if (mate == 1) "" else "照着走下去 $mate 步之内能将死。")
             append(friendlyNote)
         }
-        val san = runCatching { Position.fromFen(g.fen).san(Move.parseUci(move)) }.getOrDefault(move)
-        hintHead = if (prefix.endsWith("：")) "$prefix$san" else "走 $san"
+        val words = runCatching { Insights.moveWords(g.fen, move) }.getOrDefault(move)
+        hintHead = if (prefix.endsWith("：")) "$prefix$words" else words
         hintPlanFor = usedKey
         hintLine = line?.takeIf { it.moves.firstOrNull() == move } ?: SfLine(listOf(move), null, null, depth = 0)
         hintPlan = p.copy(reason = reason)
@@ -936,6 +898,7 @@ class RealCoachController(
             overlay = overlay,
             hint = hint,
             why = whyView,
+            walk = walkView?.takeIf { walkFen == g.fen && humanToMove },
             ruleCard = ruleCardView,
             analyzing = analyzeJob?.isActive == true,
         )

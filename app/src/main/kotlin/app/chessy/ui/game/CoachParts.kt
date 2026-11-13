@@ -1,5 +1,8 @@
 package app.chessy.ui.game
 
+import app.chessy.game.WalkView
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -548,6 +551,79 @@ fun HintCard(
     }
 }
 
+/**
+ * 提示"为什么"的讲解卡：标题 + 一两句话，右上角翻页（‹ 2/6 ›）和关闭；点正文也翻到下一页。
+ * 翻页时棋盘跟着换到这一页的局面（由 GameScreen 处理）。
+ */
+@Composable
+fun WalkCard(
+    walk: WalkView,
+    index: Int,
+    onIndex: (Int) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 3,
+) {
+    val p = chessyPalette()
+    val n = walk.steps.size
+    val page = walk.steps[index.coerceIn(0, n - 1)]
+    Surface(
+        color = p.surface,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("walk_card")
+            .border(1.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 3.dp, top = 2.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    page.title,
+                    modifier = Modifier.weight(1f).testTag("walk_title"),
+                    color = p.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                WalkNav(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "上一页", index > 0, "walk_prev") { onIndex(index - 1) }
+                Text("${index + 1}/$n", color = p.textTertiary, fontSize = 11.sp, modifier = Modifier.testTag("walk_count"))
+                WalkNav(Icons.AutoMirrored.Filled.KeyboardArrowRight, "下一页", index < n - 1, "walk_next") { onIndex(index + 1) }
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose).testTag("walk_close"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Close, "结束讲解", Modifier.size(16.dp), tint = p.textTertiary)
+                }
+            }
+            Text(
+                page.text,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = index < n - 1) { onIndex(index + 1) }
+                    .padding(end = 9.dp)
+                    .testTag("walk_text"),
+                color = p.textPrimary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WalkNav(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val p = chessyPalette()
+    Box(
+        Modifier.size(32.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(22.dp), tint = if (enabled) p.accent else p.textTertiary.copy(alpha = 0.4f))
+    }
+}
+
 // ---------------------------------------------------------------- 判语
 
 /** 着法列表里人方每一步后面的小记号。GOOD 只给一个很淡的点，BEST 用 ✓。 */
@@ -657,32 +733,6 @@ fun WhyPanelContent(why: WhyView, onClose: () -> Unit) {
                 Spacer(Modifier.width(9.dp))
                 Text("教练正在想…", color = p.textSecondary, fontSize = 12.sp)
             }
-        } else if (why.sections.isNotEmpty()) {
-            why.sections.forEachIndexed { i, part ->
-                if (i > 0) Spacer(Modifier.height(12.dp))
-                Text(
-                    part.title,
-                    modifier = Modifier.testTag("why_section_title"),
-                    color = p.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    part.body,
-                    modifier = Modifier.testTag("why_section_$i"),
-                    color = p.textPrimary,
-                    fontSize = 13.sp,
-                    lineHeight = 21.sp,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                if (why.source == WhySource.ONLINE) "教练讲解（联网）" else "离线讲解",
-                modifier = Modifier.testTag("why_source"),
-                color = p.textTertiary,
-                fontSize = 10.sp,
-            )
         } else {
             Text(
                 why.text ?: "",

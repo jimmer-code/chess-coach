@@ -75,6 +75,7 @@ class GameViewModel(
     fun dismissHint() = coach.dismissHint()
     fun askWhy(ply: Int) = coach.askWhy(ply)
     fun askHintWhy() = coach.askHintWhy()
+    fun dismissWalk() = coach.dismissWalk()
     fun dismissWhy() = coach.dismissWhy()
     fun dismissRuleCard() = coach.dismissRuleCard()
 

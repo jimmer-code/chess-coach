@@ -162,8 +162,8 @@ class FakeCoachController(
             val legal = position.legalMoves()
             val best = legal.firstOrNull { position.isCapture(it) } ?: legal.firstOrNull()
             if (best != null) arrows += BoardArrow(best.from.name, best.to.name, MarkKind.HINT)
-            val san = best?.let { position.san(it) } ?: "—"
-            hint = HintView("走 $san", pending = false, why = "$san：先把能吃的子吃掉。")
+            val words = best?.let { app.chessy.coach.Insights.moveWords(position.fen(), it.uci()) } ?: "—"
+            hint = HintView(words, pending = false, why = "$words。先把能吃的子吃掉。")
         }
 
         var overlay = BoardOverlay(arrows = arrows, marks = marks)

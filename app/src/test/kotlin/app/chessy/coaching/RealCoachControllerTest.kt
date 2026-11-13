@@ -400,10 +400,10 @@ class RealCoachControllerTest {
         )
         coach.requestHint(); advanceUntilIdle()
         val first = coach.state.value.hint!!
-        assertEquals("走 Nc3", first.text)
+        assertEquals("马 b1→c3", first.text)
         assertTrue("再点提示看引擎最优" in first.why!!, first.why)
         coach.requestHint(); advanceUntilIdle()
-        assertEquals("引擎最优 2/2：Nf3", coach.state.value.hint!!.text)
+        assertEquals("引擎最优 2/2：马 g1→f3", coach.state.value.hint!!.text)
 
         // 差不多常见时不换：按引擎顺序
         coach.dismissHint()
@@ -439,16 +439,20 @@ class RealCoachControllerTest {
         val st = coach.state.value
         val hint = st.hint!!
         assertFalse(hint.pending)
-        assertEquals("走 Nf3", hint.text)
+        assertEquals("马 g1→f3", hint.text)
         assertTrue(hint.why!!.startsWith("Nf3："), "原因要提到 Nf3，实际 ${hint.why}")
-        // "为什么"：离线分三段，第二段带阶段
+        // "为什么"：在棋盘上一页页讲——这一步（箭头）、开局目标、接下来（摆在走完之后的局面上）
         coach.askHintWhy(); advanceUntilIdle()
-        val why = coach.state.value.why!!
-        assertEquals("为什么走 Nf3？", why.question)
-        assertTrue(why.sections.size >= 2, "该分段，实际 ${why.sections}")
-        assertTrue(why.sections[0].body.startsWith("Nf3："), why.sections[0].body)
-        assertTrue(why.sections[1].title.startsWith("开局"), why.sections[1].title)
-        coach.dismissWhy()
+        val walk = coach.state.value.walk!!
+        assertEquals("这一步", walk.steps[0].title)
+        assertTrue(walk.steps[0].text.startsWith("马 g1→f3。"), walk.steps[0].text)
+        assertTrue(walk.steps[0].overlay.arrows.any { it.from == "g1" && it.to == "f3" })
+        assertTrue(walk.steps.any { it.title.startsWith("开局") })
+        val next = walk.steps.first { it.title.startsWith("接下来") }
+        assertEquals("g1f3", next.lastMove)
+        assertTrue(next.text.startsWith("它多半会：马 b8→c6"), next.text)
+        coach.dismissWalk()
+        assertNull(coach.state.value.walk)
         assertTrue(st.overlay.arrows.any { it.kind == MarkKind.HINT && it.from == "g1" && it.to == "f3" },
             "该有 g1→f3 的 HINT 箭头，实际 ${st.overlay.arrows}")
         assertTrue(st.overlay.marks.none { it.kind == MarkKind.HINT })
@@ -459,11 +463,11 @@ class RealCoachControllerTest {
         coach.requestHint(); advanceUntilIdle()
         assertEquals(1, engine.calls.count { it.multiPv == 3 })
         val second = coach.state.value
-        assertTrue("Nc3" in second.hint!!.text, "第二次该换成 Nc3，实际 ${second.hint!!.text}")
+        assertTrue("马 b1→c3" in second.hint!!.text, "第二次该换成 Nc3，实际 ${second.hint!!.text}")
         assertTrue(second.overlay.arrows.any { it.kind == MarkKind.HINT && it.from == "b1" && it.to == "c3" })
         // 第三次：只有两个好选择，轮回最好的那步；不再重算
         coach.requestHint(); advanceUntilIdle()
-        assertTrue("Nf3" in coach.state.value.hint!!.text)
+        assertTrue("马 g1→f3" in coach.state.value.hint!!.text)
         assertEquals(1, engine.calls.count { it.multiPv == 3 })
 
         game.play("g1f3"); advanceUntilIdle()

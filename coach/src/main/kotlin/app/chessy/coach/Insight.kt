@@ -7,9 +7,11 @@ import app.chessy.core.Position
 import app.chessy.core.Square
 
 /*
- * 提示的"为什么"：这一步 + 现在是哪个阶段、你的目标 + 接下来怎么走。离线模板，联网时交给 DeepSeek 润色。
- * 目标按阶段讲：开局（出子、易位、中心、开局思路）、中局（子力、王的安全、开放线、弱兵）、
- * 残局（王要出来、通路兵、车的位置、换子还是换兵）；大优 / 大劣时换成"怎么收官 / 怎么守"。
+ * 提示的"为什么"：在棋盘上一页一页讲。
+ *   ① 这一步：箭头 + 被吃的子标出来；
+ *   ② 你的目标：按阶段（开局 / 中局 / 残局）每个目标一页，棋盘上点亮相关的子和格；
+ *   ③ 接下来：引擎主线一步一步摆到棋盘上。
+ * 文字不用着法记号（SAN），一律说成"马 f3→d4，吃兵"，新手对着棋盘就能看懂。
  */
 
 private fun npm(pos: Position, c: Color): Int = pos.pieces(c).values.sumOf {
@@ -37,179 +39,288 @@ internal fun phaseOf(pos: Position, inBook: Boolean): GamePhase {
     return GamePhase.MIDDLEGAME
 }
 
-internal fun hintInsight(
+/** 一步棋的大白话："马 f3→d4，吃兵"、"王车易位（王去 g1，车去 f1）"、"兵 e7→e8，升变成后，将军"。 */
+internal fun moveWords(pos: Position, move: Move): String {
+    val piece = pos.pieceAt(move.from) ?: return "${move.from.name}→${move.to.name}"
+    if (pos.isCastle(move)) {
+        val rookTo = if (move.to.file == 6) "f" else "d"
+        val rank = move.to.rank + 1
+        return "王车易位（王去 ${move.to.name}，车去 $rookTo$rank）"
+    }
+    val sb = StringBuilder("${zhName(piece.type)} ${move.from.name}→${move.to.name}")
+    val captured = if (pos.isEnPassant(move)) PieceType.PAWN else pos.pieceAt(move.to)?.type
+    if (captured != null) sb.append("，吃${zhName(captured)}")
+    move.promotion?.let { sb.append("，升变成${zhName(it)}") }
+    val after = pos.play(move)
+    if (after.isCheckmate()) sb.append("，将杀") else if (after.isCheck()) sb.append("，将军")
+    return sb.toString()
+}
+
+private val MOVE_NO = Regex("""(?<![a-h\d])\d+\s*\.(\s*\.\.)?\s*""")
+private val PIECE_SAN = Regex("""([KQRBN])([a-h]?[1-8]?)x?([a-h][1-8])[+#]?""")
+private val PAWN_CAP = Regex("""\b([a-h])x([a-h][1-8])[+#]?""")
+private val PIECE_ZH = mapOf('K' to "王", 'Q' to "后", 'R' to "车", 'B' to "象", 'N' to "马")
+
+/** 开局思路卡这类现成文字里的着法记号换成中文："2...d6" → "d6"，"Bc4" → "象到 c4"，"O-O" → "王车易位"。 */
+internal fun plainify(text: String): String = text
+    .replace("O-O-O", "长易位").replace("O-O", "王车易位").replace("0-0", "王车易位")
+    .replace(MOVE_NO, "")
+    .replace(PIECE_SAN) { "${PIECE_ZH[it.groupValues[1][0]]}到 ${it.groupValues[3]}" }
+    .replace(PAWN_CAP) { "兵吃到 ${it.groupValues[2]}" }
+
+private val SQUARE = Regex("""(?<![a-zA-Z])[a-h][1-8](?![0-9])""")
+
+private data class Goal(val text: String, val marks: List<WalkMark> = emptyList())
+
+private fun marks(kind: WalkMarkKind, vararg squares: String) = squares.map { WalkMark(it, kind) }
+
+internal fun hintWalk(
     fen: String,
     line: List<String>,
     win: Double,
     mateIn: Int?,
     openingName: String?,
     openingIdeas: List<String>,
-): HintInsight {
-    val pos = Position.fromFen(fen)
-    val me = pos.sideToMove
-    val phase = phaseOf(pos, openingName != null && openingIdeas.isNotEmpty())
+): HintWalk {
+    val start = Position.fromFen(fen)
+    val me = start.sideToMove
+    val phase = phaseOf(start, openingName != null && openingIdeas.isNotEmpty())
     val facts = runCatching { Facts.of(fen) }.getOrDefault(emptyList())
-    val best = line.firstOrNull() ?: error("没有着法")
-    var thisMove = specific(pos, phase, facts, line, Hints.plan(fen, best).reason)
-    if (mateIn != null && mateIn > 1) thisMove += "照着走下去 $mateIn 步之内能将死。"
-
-    val goals = ArrayList<String>(4)
-    // 局势先说一句：大优 / 大劣时的思路和平常不一样
-    val standing = when {
-        mateIn != null && mateIn > 0 -> null
-        win >= 0.90 -> "你已经大优：别贪，走稳的，能换子就换，把优势带进简单的残局。"
-        win <= 0.12 -> "形势很差：别急着认输，守住要害，换掉它的进攻子力，多设陷阱等它犯错。"
-        else -> null
+    val legalLine = ArrayList<Move>(6)
+    run {
+        var p = start
+        for (u in line.take(6)) {
+            val m = runCatching { Move.parseUci(u) }.getOrNull() ?: break
+            if (!p.isLegal(m)) break
+            legalLine += m
+            p = p.play(m)
+        }
     }
-    standing?.let { goals += it }
+    val best = legalLine.firstOrNull() ?: error("没有合法着法")
+    val steps = ArrayList<WalkStep>(10)
+
+    // ① 这一步
+    var body = specific(start, phase, facts, legalLine, Hints.plan(fen, best.uci()).reason)
+    if (mateIn != null && mateIn > 1) body += "照着走下去 $mateIn 步之内能将死。"
+    val capturedSq = if (start.isEnPassant(best)) Square(best.to.index + if (me == Color.WHITE) -8 else 8).name
+    else best.to.name.takeIf { start.pieceAt(best.to) != null }
+    // "马 f3→d4，吃兵" + "吃掉没有保护的兵" 合成一句，不说两遍
+    val words = moveWords(start, best)
+    val firstText = if (body.startsWith("吃掉") && "，吃" in words) "${words.substringBefore("，吃")}，$body" else "$words。$body"
+    steps += WalkStep(
+        title = "这一步",
+        text = firstText,
+        fen = fen, lastMove = null,
+        arrows = listOf(WalkArrow(best.from.name, best.to.name, mine = true)),
+        marks = listOfNotNull(capturedSq?.let { WalkMark(it, WalkMarkKind.BAD) }),
+    )
+
+    // ② 目标
+    val goals = ArrayList<Goal>(5)
+    when {
+        mateIn != null && mateIn > 0 -> Unit
+        win >= 0.90 -> goals += Goal("你已经大优：别贪，走稳的，能换子就换，把优势带进简单的残局。")
+        win <= 0.12 -> goals += Goal("形势很差：别急着认输，守住要害，换掉它的进攻子力，多设陷阱等它犯错。")
+    }
     when (phase) {
-        GamePhase.OPENING -> openingGoals(pos, me, facts, openingIdeas, goals)
-        GamePhase.MIDDLEGAME -> middleGoals(pos, me, facts, goals)
-        GamePhase.ENDGAME -> endGoals(pos, me, facts, goals)
+        GamePhase.OPENING -> openingGoals(start, me, facts, openingName, openingIdeas, goals)
+        GamePhase.MIDDLEGAME -> middleGoals(start, me, facts, goals)
+        GamePhase.ENDGAME -> endGoals(start, me, facts, goals)
     }
-    if (goals.isEmpty()) goals += "局面平稳：找出你位置最差的那个子，把它调到更好的格子。"
-
-    val title = when (phase) {
-        GamePhase.OPENING -> if (openingName != null) "开局 · $openingName" else "开局"
+    if (goals.isEmpty()) goals += Goal("局面平稳：找出你位置最差的那个子，把它调到更好的格子。")
+    val phaseName = when (phase) {
+        GamePhase.OPENING -> "开局"
         GamePhase.MIDDLEGAME -> "中局"
         GamePhase.ENDGAME -> "残局"
     }
-    val sections = ArrayList<WhySection>(3)
-    sections += WhySection("这一步", thisMove)
-    sections += WhySection("$title：你的目标", goals.take(3).joinToString("\n") { "· $it" })
-    nextText(pos, line)?.let { sections += WhySection("接下来", it) }
-    return HintInsight(phase, sections)
+    val shown = goals.take(3)
+    shown.forEachIndexed { i, g ->
+        steps += WalkStep(
+            title = if (shown.size > 1) "${phaseName}目标 ${i + 1}/${shown.size}" else "${phaseName}目标",
+            text = plainify(g.text),
+            fen = fen, lastMove = null, arrows = emptyList(),
+            // 没指定要亮哪些格时，把文字里提到的格子亮出来（例如开局思路里的 d6、e5）
+            marks = g.marks.ifEmpty { SQUARE.findAll(g.text).map { WalkMark(it.value, WalkMarkKind.FOCUS) }.distinct().toList() },
+        )
+    }
+
+    // ③ 接下来：从第 2 个半回合起一步步摆
+    var pos = start.play(best)
+    var last = best.uci()
+    for (k in 1 until minOf(legalLine.size, 5)) {
+        val m = legalLine[k]
+        val mine = pos.sideToMove == me
+        val words = moveWords(pos, m)
+        val text = if (mine) {
+            val r = runCatching { Hints.plan(pos.fen(), m.uci()).reason }.getOrNull()
+            val why = r?.substringAfter("：", "")?.let(::plainify)?.takeIf { it.isNotBlank() && "调整" !in it }
+            "你再走：$words。${why ?: ""}"
+        } else {
+            val why = runCatching { Explain.opponentMove(pos.fen(), m.uci(), me, 1).firstOrNull() }.getOrNull()
+                ?.let(::plainify)?.takeIf { "走到了" !in it }
+            "它多半会：$words。${why ?: ""}"
+        }
+        steps += WalkStep(
+            title = "接下来 第 $k 步",
+            text = text,
+            fen = pos.fen(), lastMove = last,
+            arrows = listOf(WalkArrow(m.from.name, m.to.name, mine)),
+            marks = emptyList(),
+        )
+        last = m.uci()
+        pos = pos.play(m)
+    }
+    if (steps.last().title.startsWith("接下来")) {
+        steps += WalkStep(
+            title = "几步之后",
+            text = "照这样走下去就是这个局面。点 × 回到现在的棋盘，自己走一遍。",
+            fen = pos.fen(), lastMove = last, arrows = emptyList(), marks = emptyList(),
+        )
+    }
+    return HintWalk(phase, steps)
 }
 
-private fun openingGoals(pos: Position, me: Color, facts: List<Fact>, ideas: List<String>, out: MutableList<String>) {
-    ideas.firstOrNull()?.let { out += "这个开局的思路：${it.trimEnd('。')}。" }
+private fun openingGoals(pos: Position, me: Color, facts: List<Fact>, name: String?, ideas: List<String>, out: MutableList<Goal>) {
+    ideas.firstOrNull()?.let { out += Goal("${name?.let { n -> "现在是$n，" } ?: ""}这个开局的思路：${it.trimEnd('。')}。") }
     val home = if (me == Color.WHITE) listOf("b1", "c1", "f1", "g1") else listOf("b8", "c8", "f8", "g8")
-    val left = home.mapNotNull { sq ->
-        val p = pos.pieceAt(Square.parse(sq)) ?: return@mapNotNull null
-        if (p.color == me && (p.type == PieceType.KNIGHT || p.type == PieceType.BISHOP)) "$sq 的${zhName(p.type)}" else null
+    val left = home.filter { sq ->
+        val p = pos.pieceAt(Square.parse(sq))
+        p != null && p.color == me && (p.type == PieceType.KNIGHT || p.type == PieceType.BISHOP)
     }
     val king = facts.firstOrNull { it.kind == FactKind.KING_SAFETY && it.side == me }?.detail
-    val todo = ArrayList<String>(3)
-    if (left.isNotEmpty()) todo += "把 ${left.joinToString("、")}出动"
-    if (king == "can_castle" || king == "center_open") todo += "王车易位"
+    if (left.isNotEmpty()) {
+        val names = left.joinToString("、") { "$it 的${zhName(pos.pieceAt(Square.parse(it))!!.type)}" }
+        out += Goal("先出子：$names 还没出动（棋盘上亮着的），开局要尽快把马和象调出来。", marks(WalkMarkKind.FOCUS, *left.toTypedArray()))
+    }
+    if (king == "can_castle" || king == "center_open") {
+        val k = pos.kingSquare(me).name
+        val g = if (me == Color.WHITE) "g1" else "g8"
+        out += Goal("尽快王车易位：王从 $k 躲到 $g 那边，车也顺便出来。中间的王最容易挨打。",
+            marks(WalkMarkKind.FOCUS, k) + marks(WalkMarkKind.GOOD, g))
+    }
     val center = facts.firstOrNull { it.kind == FactKind.CENTER && it.side == me }?.value ?: 0
     val oppCenter = facts.firstOrNull { it.kind == FactKind.CENTER && it.side == me.opposite }?.value ?: 0
-    if (center < oppCenter) todo += "多抢中心（d4、e4、d5、e5 这几格）"
-    if (todo.isNotEmpty()) {
-        out += "开局三件事还差：${todo.joinToString("，")}。"
-    } else {
-        out += "子出得差不多了，王也安全：准备进中局，把车连起来，放到要开放的线上。"
+    if (center < oppCenter) {
+        out += Goal("多抢中心：亮着的这四格是棋盘最重要的地方，用兵和子盯住它们。",
+            marks(WalkMarkKind.GOOD, "d4", "e4", "d5", "e5"))
     }
-    if (left.size >= 2 && pos.pieces(me).any { (sq, p) -> p.type == PieceType.QUEEN && sq.name != (if (me == Color.WHITE) "d1" else "d8") }) {
-        out += "后别太早出来乱跑：对方出子顺便赶你的后，你就白丢步数。"
+    val queenHome = if (me == Color.WHITE) "d1" else "d8"
+    val queen = pos.pieces(me).entries.firstOrNull { it.value.type == PieceType.QUEEN }?.key?.name
+    if (left.size >= 2 && queen != null && queen != queenHome) {
+        out += Goal("后别太早出来乱跑：它出子的时候顺便赶你的后，你就白丢步数。", marks(WalkMarkKind.BAD, queen))
     }
-    if (king == "center_open") out += "你的王还在中间而且中线开了，先把王藏好再说别的。"
+    if (left.isEmpty() && king == "castled") {
+        out += Goal("子出得差不多了，王也安全：准备进中局，把车连起来，放到要打开的线上。")
+    }
 }
 
-private fun middleGoals(pos: Position, me: Color, facts: List<Fact>, out: MutableList<String>) {
+private fun middleGoals(pos: Position, me: Color, facts: List<Fact>, out: MutableList<Goal>) {
     val opp = me.opposite
     val mat = facts.firstOrNull { it.kind == FactKind.MATERIAL }
     if (mat != null && mat.value >= 2) {
-        out += if (mat.side == me) "你多 ${mat.value} 分子力：多换子（尤其换后），局面越简单越好赢。"
-        else "你少 ${mat.value} 分子力：别换子，让局面复杂，找它的王和弱兵制造机会。"
+        out += Goal(
+            if (mat.side == me) "你多 ${mat.value} 分子力：多换子（尤其换后），局面越简单越好赢。"
+            else "你少 ${mat.value} 分子力：别换子，让局面复杂，找它的王和弱兵制造机会。",
+        )
     }
     val myKing = facts.firstOrNull { it.kind == FactKind.KING_SAFETY && it.side == me }?.detail
     val oppKing = facts.firstOrNull { it.kind == FactKind.KING_SAFETY && it.side == opp }?.detail
-    if (myKing == "center_open") out += "你的王还在中间、中线开着：先易位或把王挪安全。"
-    if (oppKing == "center_open") out += "它的王还困在中间：打开中线，用车和后去攻它的王。"
-    else if (oppKing == "can_castle" && myKing == "castled") out += "它还没易位：抓紧出子，在中线上施压，别让它舒服地易位。"
-    openFile(pos, me)?.let { f -> out += "$f 线是开放线：把车放上去，以后沿线打进它的阵地。" }
+    if (myKing == "center_open") {
+        out += Goal("你的王还在中间、中线开着：先易位或把王挪安全。", marks(WalkMarkKind.BAD, pos.kingSquare(me).name))
+    }
+    if (oppKing == "center_open") {
+        out += Goal("它的王还困在中间：打开中线，用车和后去攻它的王。", marks(WalkMarkKind.FOCUS, pos.kingSquare(opp).name))
+    } else if (oppKing == "can_castle" && myKing == "castled") {
+        out += Goal("它还没易位：抓紧出子，在中线上施压，别让它舒服地易位。", marks(WalkMarkKind.FOCUS, pos.kingSquare(opp).name))
+    }
+    openFile(pos, me)?.let { f ->
+        val col = (1..8).map { "$f$it" }
+        out += Goal("$f 线上一个兵都没有（亮着的这一列）：把车放上去，以后沿线打进它的阵地。", marks(WalkMarkKind.GOOD, *col.toTypedArray()))
+    }
     facts.firstOrNull { it.kind == FactKind.PAWN_STRUCTURE && it.side == opp && it.detail.startsWith("isolated") }?.let {
-        out += "它 ${it.squares.first()} 是孤兵：没有兵保护，用子盯住它慢慢吃。"
+        val sq = it.squares.first()
+        out += Goal("它 $sq 的兵是孤兵：两边没有兵保护它，用子盯住慢慢吃。", marks(WalkMarkKind.FOCUS, sq))
     }
     facts.firstOrNull { it.kind == FactKind.PAWN_STRUCTURE && it.side == me && it.detail.startsWith("passed") }?.let {
-        out += "你 ${it.squares.first()} 有通路兵：现在先护好它，换子以后它就是赢棋的本钱。"
+        val sq = it.squares.first()
+        out += Goal("你 $sq 的兵是通路兵（前面没有它的兵挡）：先护好，换子以后它就是赢棋的本钱。", marks(WalkMarkKind.GOOD, sq))
     }
-    if (out.size < 2) out += "中局的套路：先保证自己没有挂着的子，再找对方最弱的地方（没保护的子、弱兵、不安全的王）集中兵力。"
+    if (out.size < 2) {
+        out += Goal("中局的套路：先保证自己没有挂着的子，再找它最弱的地方（没保护的子、弱兵、不安全的王）集中兵力。")
+    }
 }
 
-private fun endGoals(pos: Position, me: Color, facts: List<Fact>, out: MutableList<String>) {
+private fun endGoals(pos: Position, me: Color, facts: List<Fact>, out: MutableList<Goal>) {
     val opp = me.opposite
     val myKing = pos.kingSquare(me)
     val central = myKing.file in 2..5 && myKing.rank in 2..5
-    val onlyPawns = npm(pos, me) == 0 && npm(pos, opp) == 0
-    if (!central) out += "残局里王是战斗力：把王走向中心、靠近兵，去帮忙推兵或吃兵。"
+    if (!central) {
+        out += Goal("残局里王是战斗力：把王走向中心（亮着的格子）、靠近兵，去帮忙推兵或吃兵。",
+            marks(WalkMarkKind.FOCUS, myKing.name) + marks(WalkMarkKind.GOOD, "d4", "e4", "d5", "e5"))
+    }
     val myPassed = facts.filter { it.kind == FactKind.PAWN_STRUCTURE && it.side == me && it.detail.startsWith("passed") }
     val oppPassed = facts.filter { it.kind == FactKind.PAWN_STRUCTURE && it.side == opp && it.detail.startsWith("passed") }
-    myPassed.firstOrNull()?.let { out += "你 ${it.squares.first()} 是通路兵：一路推向升变，用王和其他子护送。" }
-    oppPassed.firstOrNull()?.let { out += "它 ${it.squares.first()} 是通路兵：先拦住它，最好用王挡在兵的前面。" }
-    val rooks = count(pos, me, PieceType.ROOK) > 0
-    if (rooks && (myPassed.isNotEmpty() || oppPassed.isNotEmpty())) out += "车要放在通路兵的后面（不管是谁的兵），这样车越推越活。"
+    myPassed.firstOrNull()?.let {
+        val sq = Square.parse(it.squares.first())
+        val queening = "${'a' + sq.file}${if (me == Color.WHITE) 8 else 1}"
+        out += Goal("你 ${sq.name} 的兵是通路兵：一路推到 $queening 就能升变成后，用王和其他子护送。",
+            marks(WalkMarkKind.FOCUS, sq.name) + marks(WalkMarkKind.GOOD, queening))
+    }
+    oppPassed.firstOrNull()?.let {
+        val sq = Square.parse(it.squares.first())
+        val front = Square(sq.index + if (opp == Color.WHITE) 8 else -8).name
+        out += Goal("它 ${sq.name} 的兵是通路兵：先拦住它，最好用王挡在兵的正前方（$front）。",
+            marks(WalkMarkKind.BAD, sq.name) + marks(WalkMarkKind.GOOD, front))
+    }
+    val myRooks = pos.pieces(me).filter { it.value.type == PieceType.ROOK }.keys.map { it.name }
+    if (myRooks.isNotEmpty() && (myPassed.isNotEmpty() || oppPassed.isNotEmpty())) {
+        out += Goal("车要放在通路兵的后面（不管是谁的兵）：车在后面，兵越往前走，车管的路越长。",
+            marks(WalkMarkKind.FOCUS, *myRooks.toTypedArray()))
+    }
     val mat = facts.firstOrNull { it.kind == FactKind.MATERIAL }
     if (mat != null && mat.value >= 2) {
-        out += if (mat.side == me) "你多子：换子不换兵，把剩下的子换光，多出来的兵就能升变。"
-        else "你少子：多换兵，兵越少越容易和棋；子力少一方守和的关键是别让它的兵过来。"
+        out += Goal(
+            if (mat.side == me) "你多子：换子不换兵，把剩下的子换光，多出来的兵就能升变。"
+            else "你少子：多换兵，兵越少越容易和棋；守和的关键是别让它的兵过来。",
+        )
     }
-    if (onlyPawns) out += "纯兵残局看对王：两个王隔一格正对着时，不用走的一方占便宜，王要抢关键格。"
+    if (npm(pos, me) == 0 && npm(pos, opp) == 0) {
+        out += Goal("纯兵残局看对王：两个王隔一格正对着时，不用走的一方占便宜，王要抢在兵前面的关键格。",
+            marks(WalkMarkKind.FOCUS, myKing.name, pos.kingSquare(opp).name))
+    }
 }
 
-/** 模板里最笼统的两种说法（"推兵，多占一点空间""调整 X 的位置"）换成具体的：通路兵、残局的王、为下一步做准备。 */
-private fun specific(pos: Position, phase: GamePhase, facts: List<Fact>, line: List<String>, reason: String): String {
+/** 模板里最笼统的两种说法（"推兵，多占一点空间""调整 X 的位置"）换成具体的：通路兵、残局的王、为下一步做准备。返回不带着法的那半句。 */
+private fun specific(pos: Position, phase: GamePhase, facts: List<Fact>, line: List<Move>, reason: String): String {
+    val body = plainify(reason.substringAfter("：", reason))
     val generic = reason.endsWith("推兵，多占一点空间。") || reason.contains("：调整") ||
         (phase == GamePhase.ENDGAME && reason.contains("把王挪进角落"))
-    if (!generic) return reason
-    val san = reason.substringBefore("：")
-    val m = runCatching { Move.parseUci(line[0]) }.getOrNull() ?: return reason
-    val piece = pos.pieceAt(m.from) ?: return reason
+    if (!generic) return body
+    val m = line.first()
+    val piece = pos.pieceAt(m.from) ?: return body
     val me = pos.sideToMove
     if (piece.type == PieceType.PAWN && facts.any {
             it.kind == FactKind.PAWN_STRUCTURE && it.side == me && it.detail.startsWith("passed") && m.from.name in it.squares
-        }) return "$san：推通路兵，离升变又近一步。"
+        }) return "推通路兵，离升变又近一步。"
     if (phase == GamePhase.ENDGAME && piece.type == PieceType.KING) {
         val forward = if (me == Color.WHITE) m.to.rank > m.from.rank else m.to.rank < m.from.rank
-        return if (forward) "$san：残局王要主动，把王顶上去，给兵开路、去吃它的兵。" else "$san：把王挪到更好的格子，守住要害。"
+        return if (forward) "残局王要主动，把王顶上去，给兵开路、去吃它的兵。" else "把王挪到更好的格子，守住要害。"
     }
-    // 为下一步做准备：主线里我方的下一步
-    val next = line.getOrNull(2)?.let { runCatching { Move.parseUci(it) }.getOrNull() }
-    if (next != null && line.size >= 3) {
-        val p1 = pos.play(m)
-        val reply = runCatching { Move.parseUci(line[1]) }.getOrNull()
-        if (reply != null && p1.isLegal(reply)) {
-            val p2 = p1.play(reply)
-            if (p2.isLegal(next)) {
-                val nextSan = p2.san(next)
-                return "$san：先走这步，为下一步 $nextSan 做准备。"
-            }
-        }
+    if (line.size >= 3) {
+        val p2 = pos.play(m).play(line[1])
+        return "先走这步，为下一步（${moveWords(p2, line[2])}）做准备。"
     }
-    return reason
+    return body
 }
 
 /** 有一列上双方都没有兵、而且我方的车还没在那一列。 */
 private fun openFile(pos: Position, me: Color): String? {
-    val all = pos.pieces(Color.WHITE) + pos.pieces(Color.BLACK)
     if (count(pos, me, PieceType.ROOK) == 0) return null
+    val all = pos.pieces(Color.WHITE) + pos.pieces(Color.BLACK)
     val pawnFiles = all.filter { it.value.type == PieceType.PAWN }.keys.map { it.file }.toSet()
     val rookFiles = pos.pieces(me).filter { it.value.type == PieceType.ROOK }.keys.map { it.file }.toSet()
-    // 中间的列更有用，先看 d、e、c、f
     for (f in listOf(3, 4, 2, 5, 1, 6, 0, 7)) {
         if (f !in pawnFiles && f !in rookFiles) return "${'a' + f}"
     }
     return null
-}
-
-/** 引擎主线前 5 个半回合说成一句话。 */
-private fun nextText(start: Position, line: List<String>): String? {
-    if (line.size < 2) return null
-    var pos = start
-    val me = start.sideToMove
-    val parts = ArrayList<String>(5)
-    for ((i, uci) in line.take(5).withIndex()) {
-        val m = runCatching { Move.parseUci(uci) }.getOrNull() ?: break
-        if (!pos.isLegal(m)) break
-        val san = pos.san(m)
-        parts += when {
-            i == 0 -> "你 $san"
-            pos.sideToMove != me -> "它多半应 $san"
-            else -> "你再 $san"
-        }
-        pos = pos.play(m)
-    }
-    if (parts.size < 2) return null
-    return parts.joinToString("，") + "。"
 }
