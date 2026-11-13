@@ -107,10 +107,13 @@ class PuzzleSession(val puzzle: Puzzle) {
 
     val status: SessionStatus get() = core.status
 
-    /** 是否已记为没做对：走错过、用过提示或看过答案（任一次即为 true，retry 不清除）。 */
+    /** 是否已记为没做对：走错过或看过答案（任一次即为 true，retry 不清除）。 */
     val failed: Boolean get() = core.failed
 
-    /** 是否一次做对（FINISHED 且 !failed）。 */
+    /** 是否使用过提示。使用提示不会把正确走法记为失败。 */
+    val usedHint: Boolean get() = core.usedHint
+
+    /** 是否一次做对（FINISHED 且没有走错、没有看答案、没有使用提示）。 */
     val solvedClean: Boolean get() = core.solvedClean
 
     /** 人方走一步。只在 YOUR_TURN 时有效，否则返回 Illegal。 */
@@ -126,7 +129,7 @@ class PuzzleSession(val puzzle: Puzzle) {
     /** 走错后退回出错前的局面（YOUR_TURN）。其他状态无效果。 */
     fun retry(): Unit = core.retry()
 
-    /** 提示：第一次 Piece，之后都是 Arrow。会把 [failed] 置为 true。非 YOUR_TURN 返回 null。 */
+    /** 提示：第一次 Piece，之后都是 Arrow。不会把正确走法记为失败。非 YOUR_TURN 返回 null。 */
     fun hint(): PuzzleHint? = core.hint()
 
     /**

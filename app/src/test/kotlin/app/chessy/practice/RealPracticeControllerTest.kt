@@ -295,9 +295,14 @@ class RealPracticeControllerTest {
         st = c.state.value
         val a = st.overlay.arrows.single()
         assertEquals("d1", a.from); assertEquals("d8", a.to)
-        // 用过提示，解完也不算做对
+        // 用过提示但走法正确：不算一次裸做，但也不判错、不扣分、不进错题本
         c.play("d1d8"); advanceUntilIdle()
-        assertTrue(!c.state.value.result!!.solved)
+        val result = c.state.value.result!!
+        assertTrue(result.solved)
+        assertTrue(result.usedHint)
+        assertTrue(!result.rated)
+        assertEquals(800, result.ratingAfter)
+        assertNull(result.reviewNote)
     }
 
     @Test

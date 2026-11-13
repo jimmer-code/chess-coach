@@ -62,6 +62,7 @@ class FakePracticeController(
     private var pos: Position = Position.START
     private var ply = 0           // 下一步在 moves 里的下标
     private var failed = false
+    private var usedHint = false
     private var hints = 0
     private var beforeWrong: Position? = null
     private var job: Job? = null
@@ -133,6 +134,7 @@ class FakePracticeController(
         }
         val p = current
         failed = false
+        usedHint = false
         hints = 0
         beforeWrong = null
         pos = Position.fromFen(p.fen)
@@ -215,7 +217,7 @@ class FakePracticeController(
 
     override fun hint() {
         if (_state.value.status != PuzzleStatus.YOUR_TURN) return
-        failed = true
+        usedHint = true
         hints++
         val m = Move.parseUci(current.moves[ply])
         val overlay = if (hints == 1) {
@@ -258,22 +260,26 @@ class FakePracticeController(
     private fun finish() {
         val p = current
         val before = rating
-        rating += if (failed) -8 else 8
+        val rated = mode != PracticeMode.Review && (!usedHint || failed)
+        if (rated) rating += if (failed) -8 else 8
         _events.tryEmit(PracticeEvent.Solved)
         _state.value = _state.value.copy(
             result = PuzzleResult(
                 solved = !failed,
                 puzzleRating = p.rating,
-                rated = mode != PracticeMode.Review,
+                rated = rated,
                 ratingBefore = before,
                 ratingAfter = rating,
                 themes = p.themes,
                 reviewNote = if (failed) "已加入错题本，明天再练" else null,
+                usedHint = usedHint,
             ),
         )
         publish(
             PuzzleStatus.FINISHED,
-            if (failed) PracticeBubble("记住这个手法，明天再来一次", BubbleTone.INFO) else PracticeBubble("漂亮，一次做对", BubbleTone.PRAISE),
+            if (failed) PracticeBubble("记住这个手法，明天再来一次", BubbleTone.INFO)
+            else if (usedHint) PracticeBubble("走对了，下次试试自己找出来", BubbleTone.PRAISE)
+            else PracticeBubble("漂亮，一次做对", BubbleTone.PRAISE),
         )
     }
 

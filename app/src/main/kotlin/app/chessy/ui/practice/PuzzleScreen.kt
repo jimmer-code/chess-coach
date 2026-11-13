@@ -492,7 +492,11 @@ private fun PuzzleResultCard(result: PuzzleResult, modifier: Modifier = Modifier
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (result.solved) "一次做对" else "没做对",
+                    when {
+                        !result.solved -> "没做对"
+                        result.usedHint -> "做对了（用了提示）"
+                        else -> "一次做对"
+                    },
                     color = if (result.solved) p.positive else p.danger,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,

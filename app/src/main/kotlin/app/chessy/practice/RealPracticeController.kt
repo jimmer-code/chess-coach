@@ -437,9 +437,11 @@ class RealPracticeController(
     private suspend fun finish(forcedBubble: PracticeBubble? = null) {
         val s = session ?: return
         val p = puzzle ?: return
-        val solved = s.solvedClean
+        val solved = !s.failed
+        val usedHint = s.usedHint
         val isReview = mode == PracticeMode.Review
-        val rated = p.id !in attemptedIds && !isReview
+        // 看过提示但独立走对时不奖不罚，实际走错或看答案仍按原规则计分。
+        val rated = p.id !in attemptedIds && !isReview && (!usedHint || s.failed)
         val before = skill.rating
         val attempt = PuzzleAttempt(
             p.id, p.phase, p.themes, p.openingTags.firstOrNull(), solved, rated, nowMs(), day(),
@@ -505,8 +507,11 @@ class RealPracticeController(
                 ratingAfter = after,
                 themes = Themes.shown(p).map { "${it.zh} ${it.en}" },
                 reviewNote = note,
+                usedHint = usedHint,
             ),
-            bubble = forcedBubble ?: if (solved) {
+            bubble = forcedBubble ?: if (solved && usedHint) {
+                PracticeBubble("走对了，下次试试自己找出来", BubbleTone.PRAISE)
+            } else if (solved) {
                 PracticeBubble("漂亮，一次做对", BubbleTone.PRAISE)
             } else {
                 PracticeBubble("记住这个手法，明天再来一次", BubbleTone.INFO)

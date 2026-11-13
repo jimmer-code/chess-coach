@@ -28,11 +28,14 @@ internal class SessionCore(val puzzle: Puzzle) {
     var failed = false
         private set
 
+    var usedHint = false
+        private set
+
     val solver: Color get() = positions[1].sideToMove
     val startFen: String get() = positions[1].fen()
     val fen: String get() = (offScript ?: positions[cursor]).fen()
     val lastMove: String? get() = offScriptUci ?: puzzle.moves.getOrNull(cursor - 1)
-    val solvedClean: Boolean get() = status == SessionStatus.FINISHED && !failed
+    val solvedClean: Boolean get() = status == SessionStatus.FINISHED && !failed && !usedHint
 
     init {
         require(puzzle.moves.isNotEmpty() && puzzle.moves.size % 2 == 0) {
@@ -112,7 +115,7 @@ internal class SessionCore(val puzzle: Puzzle) {
 
     fun hint(): PuzzleHint? {
         if (status != SessionStatus.YOUR_TURN) return null
-        failed = true
+        usedHint = true
         val answer = puzzle.moves[cursor]
         val first = hintedAt != cursor
         hintedAt = cursor

@@ -31,7 +31,7 @@ interface PracticeController {
     /** 人方走一步（UCI）。只在 YOUR_TURN 时有效，否则发 [PracticeEvent.Illegal]。 */
     fun play(uci: String)
 
-    /** 提示：第一次标出该动的子，第二次画箭头。用了就算没做对。 */
+    /** 提示：第一次标出该动的子，第二次画箭头。走对后会标记为“用了提示”，不会判为错题。 */
     fun hint()
 
     /** 走错以后"再试一次"：退回出错前（WRONG → YOUR_TURN）。 */
@@ -161,7 +161,7 @@ data class PracticeBubble(val text: String, val tone: BubbleTone)
 data class SessionProgress(val index: Int, val total: Int)
 
 data class PuzzleResult(
-    /** 一次做对（没走错、没提示、没看答案）。 */
+    /** 题目走法完成且没有走错或看答案。使用提示时也为 true，但 [usedHint] 为 true。 */
     val solved: Boolean,
     val puzzleRating: Int,
     /** 这道题是否计分（错题本复习、做过的题不计分）。 */
@@ -172,6 +172,8 @@ data class PuzzleResult(
     val themes: List<String>,
     /** 错题本说明："已加入错题本，明天再练"、"错题本：7 天后再出"、"这道题从错题本毕业了"；无关时为 null。 */
     val reviewNote: String?,
+    /** 是否使用过提示。 */
+    val usedHint: Boolean = false,
 )
 
 sealed interface PracticeEvent {

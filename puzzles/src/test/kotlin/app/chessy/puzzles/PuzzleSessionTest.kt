@@ -250,12 +250,13 @@ class PuzzleSessionTest {
     // ---------- 提示与看答案 ----------
 
     @Test
-    fun hintsEscalateAndMarkFailed() {
+    fun hintsEscalateWithoutMarkingCorrectMoveFailed() {
         val s = PuzzleSession(FOUR_MOVES)
         assertEquals(PuzzleHint.Piece("d2"), s.hint())
         assertEquals(PuzzleHint.Arrow("d2", "d4"), s.hint())
         assertEquals(PuzzleHint.Arrow("d2", "d4"), s.hint())
-        assertTrue(s.failed)
+        assertFalse(s.failed)
+        assertTrue(s.usedHint)
         s.submit("d2d4")
         // 每一步重新从标子开始
         assertEquals(PuzzleHint.Piece("c3"), s.hint())
