@@ -546,12 +546,17 @@ class ScreenshotHarness {
     // ---------- P2 开局路线训练 ----------
 
     @Test(timeout = 120_000)
-    fun openingRoutes_light() = capture(
-        "opening_routes_light", PracticeRoutes.OPENING_LIST,
-        openingDrill = FakeOpeningDrillController(),
-    ) { repo ->
-        repo.applyTheme(SkinMode.WOOD)
-        ScriptedController()
+    fun openingRoutes_light() {
+        val started = System.nanoTime()
+        OpeningTree.load()
+        println("OPENING_TREE_LOAD_MS ${(System.nanoTime() - started) / 1_000_000.0}")
+        capture(
+            "opening_routes_light", PracticeRoutes.OPENING_LIST,
+            openingDrill = FakeOpeningDrillController(),
+        ) { repo ->
+            repo.applyTheme(SkinMode.WOOD)
+            ScriptedController()
+        }
     }
 
     @Test(timeout = 120_000)

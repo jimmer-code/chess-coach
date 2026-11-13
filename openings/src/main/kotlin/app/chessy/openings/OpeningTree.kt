@@ -99,10 +99,11 @@ class OpeningTree private constructor(state: State) {
             val edges = LinkedHashMap<String, LinkedHashMap<String, String>>()
             val paths = LinkedHashMap<String, List<String>>()
             val allPaths = ArrayList<List<String>>()
+            val prefixPositions = HashMap<String, Position>().apply { put("", Position.START) }
             for (rawPosition in positions) {
                 val p = rawPosition as List<*>
                 val moves = (p[2] as String).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-                val keys = pathKeys(moves)
+                val keys = pathKeys(moves, prefixPositions)
                 if (keys == null) continue
                 paths.putIfAbsent(p[0] as String, moves)
                 allPaths += moves
@@ -133,7 +134,7 @@ class OpeningTree private constructor(state: State) {
                 val keys = LinkedHashSet<String>()
                 val childMap = LinkedHashMap<String, LinkedHashMap<String, String>>()
                 for (moves in allPaths) {
-                    val path = pathKeys(moves) ?: continue
+                    val path = pathKeys(moves, prefixPositions) ?: continue
                     val start = path.indexOf(line.id)
                     if (start < 0) continue
                     for (i in start until path.lastIndex) {
@@ -147,13 +148,18 @@ class OpeningTree private constructor(state: State) {
             return State(nodes, lines, subtrees)
         }
 
-        private fun pathKeys(moves: List<String>): List<String>? {
+        private fun pathKeys(moves: List<String>, prefixPositions: MutableMap<String, Position>): List<String>? {
             val result = ArrayList<String>(moves.size + 1)
-            var pos = Position.START
+            var pos = prefixPositions[""] ?: Position.START
+            val prefix = StringBuilder()
             result += key(pos)
             return try {
                 for (uci in moves) {
-                    pos = pos.play(Move.parseUci(uci))
+                    if (prefix.isNotEmpty()) prefix.append(' ')
+                    prefix.append(uci)
+                    pos = prefixPositions[prefix.toString()] ?: pos.play(Move.parseUci(uci)).also {
+                        prefixPositions[prefix.toString()] = it
+                    }
                     result += key(pos)
                 }
                 result
