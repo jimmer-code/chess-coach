@@ -85,6 +85,18 @@ class ChessyFlowTest {
     }
 
     @Test(timeout = 120_000)
+    fun notationCheatSheet_opensFromMenu() {
+        startGame()
+
+        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithTag("menu_notation").performClick()
+        compose.onNodeWithTag("notation_sheet").assertIsDisplayed()
+        compose.onNodeWithText("马（Knight，K 已经给王用了）").assertExists()
+        compose.onNodeWithTag("notation_close").performClick()
+        compose.onNodeWithTag("notation_sheet").assertDoesNotExist()
+    }
+
+    @Test(timeout = 120_000)
     fun adaptive_hidesDifficultySelector_andShowsEstimatedOpponent() {
         compose.onNodeWithTag("home_new_game").performClick()
         compose.onNodeWithTag("tier_1200").assertIsDisplayed()

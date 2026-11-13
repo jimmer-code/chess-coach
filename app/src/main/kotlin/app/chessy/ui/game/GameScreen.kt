@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -108,6 +109,7 @@ fun GameScreen(
     val latestSettings by rememberUpdatedState(settings)
     var confirm by remember { mutableStateOf<ConfirmKind?>(null) }
     var openingPanel by remember { mutableStateOf(false) }
+    var notationOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -218,6 +220,7 @@ fun GameScreen(
                         onHintClose = onHintClose,
                         onHintWhy = viewModel::askHintWhy,
                         onWalkClose = viewModel::dismissWalk,
+                        onNotation = { notationOpen = true },
                         onWhy = onWhy,
                     )
                 } else {
@@ -248,6 +251,7 @@ fun GameScreen(
                         onHintClose = onHintClose,
                         onHintWhy = viewModel::askHintWhy,
                         onWalkClose = viewModel::dismissWalk,
+                        onNotation = { notationOpen = true },
                         onWhy = onWhy,
                     )
                 }
@@ -257,6 +261,12 @@ fun GameScreen(
             if (!wide && openingPanel) {
                 CoachBottomSheet(onDismiss = { openingPanel = false }) {
                     OpeningPanelContent(coach.opening, coach.openingBranches)
+                }
+            }
+            // 记谱速查。
+            if (notationOpen) {
+                CoachBottomSheet(onDismiss = { notationOpen = false }) {
+                    NotationSheetContent(onClose = { notationOpen = false })
                 }
             }
             // "为什么？"面板。
@@ -365,6 +375,7 @@ private fun CompactGame(
     onHintWhy: () -> Unit,
     onWhy: (Int) -> Unit,
     onWalkClose: () -> Unit,
+    onNotation: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // 提示的"为什么"讲解：翻到第几页；棋盘显示这一页的局面
@@ -393,6 +404,7 @@ private fun CompactGame(
                     onDraw = onDraw.takeIf { state.phase != Phase.GAME_OVER },
                     drawPending = drawPending,
                     onResign = onResign.takeIf { state.phase != Phase.GAME_OVER },
+                    onNotation = onNotation,
                 )
             }
         }
@@ -502,6 +514,7 @@ private fun WideGame(
     onHintWhy: () -> Unit,
     onWhy: (Int) -> Unit,
     onWalkClose: () -> Unit,
+    onNotation: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // 提示的"为什么"讲解：翻到第几页；棋盘显示这一页的局面
@@ -562,6 +575,7 @@ private fun WideGame(
                             onDraw = onDraw.takeIf { state.phase != Phase.GAME_OVER },
                             drawPending = drawPending,
                             onResign = onResign.takeIf { state.phase != Phase.GAME_OVER },
+                            onNotation = onNotation,
                         )
                     }
                 }
@@ -643,13 +657,22 @@ private fun WideGame(
                             modifier = Modifier.fillMaxWidth().height(58.dp),
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            "着法",
-                            color = p.textTertiary,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.6.sp,
-                            modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
-                        )
+                        Row(Modifier.padding(start = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("着法", color = p.textTertiary, fontSize = 10.sp, letterSpacing = 0.6.sp)
+                            Spacer(Modifier.width(6.dp))
+                            // 记谱看不懂：点这个问号看速查卡
+                            Box(
+                                Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, p.textTertiary.copy(alpha = 0.6f), CircleShape)
+                                    .clickable(onClick = onNotation)
+                                    .testTag("notation_help"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("?", color = p.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             MoveList(
                                 moves = state.moves,

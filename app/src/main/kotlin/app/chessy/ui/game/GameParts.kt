@@ -1,5 +1,7 @@
 package app.chessy.ui.game
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
@@ -62,7 +65,7 @@ import app.chessy.ui.common.ThinkingDots
 import app.chessy.ui.theme.MonoNumberStyle
 import app.chessy.ui.theme.chessyPalette
 
-/** 更多菜单：翻转棋盘、新对局、提和、认输、导出 PGN、设置。提和、认输从底部按钮行挪到这里。 */
+/** 更多菜单：翻转棋盘、新对局、提和、认输、记谱速查、导出 PGN、设置。提和、认输从底部按钮行挪到这里。 */
 @Composable
 fun GameOverflowMenu(
     expanded: Boolean,
@@ -74,6 +77,7 @@ fun GameOverflowMenu(
     onDraw: (() -> Unit)? = null,
     drawPending: Boolean = false,
     onResign: (() -> Unit)? = null,
+    onNotation: (() -> Unit)? = null,
 ) {
     val p = chessyPalette()
     DropdownMenu(
@@ -106,6 +110,14 @@ fun GameOverflowMenu(
                 onClick = { onDismiss(); onResign() },
                 modifier = Modifier.testTag("menu_resign"),
                 leadingIcon = { Icon(Icons.Filled.Flag, null, Modifier.size(18.dp), tint = p.textSecondary) },
+            )
+        }
+        if (onNotation != null) {
+            DropdownMenuItem(
+                text = { Text("记谱速查", fontSize = 14.sp) },
+                onClick = { onDismiss(); onNotation() },
+                modifier = Modifier.testTag("menu_notation"),
+                leadingIcon = { Icon(Icons.Filled.Info, null, Modifier.size(18.dp), tint = p.textSecondary) },
             )
         }
         DropdownMenuItem(
@@ -398,6 +410,87 @@ private fun MoveCell(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 记谱速查
+
+private val NOTATION_PIECES = listOf(
+    "K" to "王（King）",
+    "Q" to "后（Queen）",
+    "R" to "车（Rook）",
+    "B" to "象（Bishop）",
+    "N" to "马（Knight，K 已经给王用了）",
+    "不写" to "兵：只写走到的格子",
+)
+
+private val NOTATION_READ = listOf(
+    "Nf3" to "马走到 f3",
+    "e4" to "兵走到 e4",
+    "Nxd4" to "马吃掉 d4 上的子（x = 吃）",
+    "exd5" to "e 线上的兵吃到 d5（兵吃子时写出发的那一列）",
+    "Nbd2" to "两个马都能到 d2 时，写上出发的列：b 线那个马",
+    "R1e2" to "两个车在同一列时，写出发的横排：第 1 排那个车",
+)
+
+private val NOTATION_SIGNS = listOf(
+    "+" to "将军",
+    "#" to "将杀，棋局结束",
+    "O-O" to "短易位：王往 g 那边易位",
+    "O-O-O" to "长易位：王往 c 那边易位",
+    "e8=Q" to "兵走到 e8 升变成后",
+    "3. Bc4" to "第 3 回合，白方走的",
+    "3... Nf6" to "第 3 回合，黑方走的（三个点表示黑方）",
+)
+
+private val NOTATION_MARKS = listOf(
+    "✓" to "最好的一步",
+    "·" to "不错",
+    "?!" to "不精确，有更好的",
+    "?" to "错误",
+    "??" to "严重错误（漏着）",
+)
+
+/** 记谱速查：棋子字母、怎么读一步棋、符号、着法记录里的小记号。 */
+@Composable
+fun NotationSheetContent(onClose: () -> Unit) {
+    val p = chessyPalette()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("notation_sheet")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("记谱速查", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onClose).testTag("notation_close"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Close, "关闭", Modifier.size(17.dp), tint = p.textTertiary)
+            }
+        }
+        NotationSection("棋子字母", NOTATION_PIECES)
+        NotationSection("一步棋怎么读", NOTATION_READ)
+        NotationSection("符号", NOTATION_SIGNS)
+        NotationSection("着法记录里的小记号", NOTATION_MARKS)
+    }
+}
+
+@Composable
+private fun NotationSection(title: String, rows: List<Pair<String, String>>) {
+    val p = chessyPalette()
+    Spacer(Modifier.height(14.dp))
+    Text(title, color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(4.dp))
+    for ((sym, meaning) in rows) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+            Text(
+                sym,
+                modifier = Modifier.width(84.dp),
+                color = p.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = MonoNumberStyle,
+            )
+            Text(meaning, modifier = Modifier.weight(1f), color = p.textSecondary, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
 }

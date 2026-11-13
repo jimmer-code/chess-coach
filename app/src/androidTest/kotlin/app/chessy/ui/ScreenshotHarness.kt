@@ -6,6 +6,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -278,6 +280,33 @@ class ScreenshotHarness {
         "coach_hint_why_light", Routes.GAME,
         coach = coachSampleGame(italianGame(), hint = HintView("后 d1→e2", pending = false, why = "后 d1→e2。挡住将军。")),
         actions = { it.onNodeWithTag("hint_why").performClick() },
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun notationSheet_light() = capture(
+        "notation_sheet_light", Routes.GAME,
+        coach = coachSampleGame(italianGame()),
+        actions = { c ->
+            c.onNodeWithContentDescription("更多").performClick(); c.waitForIdle()
+            c.onNodeWithTag("menu_notation").performClick(); c.waitForIdle()
+        },
+    ) { repo ->
+        repo.applyTheme(SkinMode.WOOD)
+        ScriptedController(initialState = italianGame())
+    }
+
+    @Test(timeout = 120_000)
+    fun notationSheetEnd_light() = capture(
+        "notation_sheet_end_light", Routes.GAME,
+        coach = coachSampleGame(italianGame()),
+        actions = { c ->
+            c.onNodeWithContentDescription("更多").performClick(); c.waitForIdle()
+            c.onNodeWithTag("menu_notation").performClick(); c.waitForIdle()
+            c.onNodeWithText("严重错误（漏着）").performScrollTo(); c.waitForIdle()
+        },
     ) { repo ->
         repo.applyTheme(SkinMode.WOOD)
         ScriptedController(initialState = italianGame())
